@@ -30,7 +30,7 @@ Not read: the text of the Act itself, exceptions (for example consent), fees, pr
 
 ### Practical facts
 
-- Student attendance data is personal data of children. The design holds no photos, guardian contacts or medical data ([privacy-and-data-protection.md](../03-architecture/privacy-and-data-protection.md)), which lowers but does not remove the concern.
+- Student attendance data is personal data of children. The design holds no photos or medical data, and guardian contact only as a name and one phone (ADR-0018) ([privacy-and-data-protection.md](../03-architecture/privacy-and-data-protection.md)), which lowers but does not remove the concern.
 - Network latency from Tanzanian mobile networks to any listed region is unmeasured. Geography alone suggests Mumbai (ap-south-1) is nearest on the list by distance and the European regions are next (general geography, Medium). Actual paths depend on submarine cable routes and operator peering. It must be **measured** from the pilot school (OQ-010).
 - I have not verified whether any cloud provider operates a region in Tanzania, or which local data centres offer managed Postgres or virtual servers. That needs a market check.
 

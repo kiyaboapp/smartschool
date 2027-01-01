@@ -60,7 +60,7 @@ Open the notification (S-COM-04) and the review detail (S-REV-02). The reason is
 
 ### 7. "A student is missing from or wrongly on the roll"
 
-`school_admin` opens S-ADM-14: check status and enrolment. A transferred or withdrawn student is not on the form. A new student is added and enrolled in the stream. Enrolment history is kept, so moving a student ends the old enrolment and starts a new one. Overlapping enrolments are refused. A wrong past mark is corrected by revision, not deleted.
+`school_admin` opens the profile in S-STU-02: check the status, the timeline and the enrolment. A transferred, withdrawn, graduated or deceased student is not on the form. A wrongly recorded event is not edited: record `readmitted` (with a reason) and add an enrolment with reason `readmission`. A new student is added with S-STU-03, which also records the admission event and the first enrolment. Enrolment history is kept, so moving a student ends the old enrolment and starts a new one. Overlapping enrolments are refused. A wrong past mark is corrected by revision, not deleted.
 
 ### 8. "I cannot upload my lesson plan"
 

@@ -1,6 +1,6 @@
 # Privacy and data protection
 
-Nothing here is legal advice. Tanzanian legal facts carry a source and a confidence level (High, Medium, Low) and anything not read from the Act is marked **verify with a lawyer**. Background: [tanzania-context.md](../01-vision-and-scope/tanzania-context.md) section 5. Requirements: NFR-PRI-001 to NFR-PRI-008, FR-PRV-001 to FR-PRV-004, BR-012, BR-018, BR-019.
+Nothing here is legal advice. Tanzanian legal facts carry a source and a confidence level (High, Medium, Low) and anything not read from the Act is marked **verify with a lawyer**. Background: [tanzania-context.md](../01-vision-and-scope/tanzania-context.md) section 5. Requirements: NFR-PRI-001 to NFR-PRI-010, FR-PRV-001 to FR-PRV-004, FR-STU-005 to FR-STU-013, BR-012, BR-018, BR-019, BR-040 to BR-049. Decisions: [ADR-0018](../decisions/0018-student-as-central-entity.md) (student names, guardians and derived measures), [ADR-0019](../decisions/0019-staged-hosting.md) (where real data may live), [ADR-0020](../decisions/0020-breach-notification-policy.md), [ADR-0021](../decisions/0021-operator-and-processor-roles.md).
 
 ## 1. Legal anchor (short)
 
@@ -12,15 +12,21 @@ Nothing here is legal advice. Tanzanian legal facts carry a source and a confide
 | The checklist on that page includes: purpose clearly lawful, data minimisation, consent where required, security measures, binding agreement, destination adequacy, risk assessment, breach response, data subject rights | same | High |
 | Lawful basis for processing children's data, consent rules, breach notification deadline, penalties, registration fees, whether a school or the operator is controller or processor | Not read from the Act in this project | **Verify with a lawyer** (OQ-004, OQ-006, NFR-PRI-007) |
 
-The design assumes (OQ-004 default): the **school is the controller**, the **operator of SmartSchool is a processor**, both register, and a processing agreement binds them (NFR-PRI-004).
+The design assumes (OQ-004 default, [ADR-0021](../decisions/0021-operator-and-processor-roles.md), **to confirm with a lawyer**): the **school is the controller** of its students, guardians and staff data, **SmartSchool is the operator and a processor**, both register, and a processing agreement binds them (NFR-PRI-004). SmartSchool is a controller only for its own account and billing data. The legal entity name, BRELA number and TIN of SmartSchool are placeholders until the owner supplies them (OQ-043). If the lawyer finds a joint controller role, the notices and agreements change and the data model does not.
 
 ## 2. Data inventory
 
-Classes: **P1** staff contact and account data. **P2** child identity (name, sex, admission number, date of birth if held). **P3** child behaviour (attendance status, absent reasons category, discipline follow-up). **P4** staff performance (lesson records, review decisions, explanations, Head comments). **P5** operational (settings, timetable, syllabus, no personal data). **P6** device and security (tokens, sessions, audit).
+Classes: **P1** staff contact and account data. **P2** child identity and the adults linked to the child (student name parts, sex, admission number, date of birth if held, status history, **guardian name and phone**). **P3** child behaviour (attendance status, absent reasons category, discipline follow-up, derived attendance measures and flags). **P4** staff performance (lesson records, review decisions, explanations, Head comments). **P5** operational (settings, timetable, syllabus, no personal data). **P6** device and security (tokens, sessions, audit).
 
 | Data | Class | Purpose | Who sees it | Retention (provisional) | Minimisation note |
 |------|-------|---------|-------------|--------------------------|-------------------|
-| Student name, admission number, sex, stream | P2 | Attendance roll, reports | Roles in the matrix for the roll | While enrolled plus the archive rule (section 5) | Date of birth optional, off by default. No photo, no national id, no guardian contact in R1 and R2 (NFR-PRI-002, FR-STU-005) |
+| Student first, middle and last name, admission number, sex, stream, status | P2 | Roll, attendance, reports, status history | Roles in [roles-and-permissions.md section 7](../02-requirements/roles-and-permissions.md#7-student-data-by-role-and-field). The database gives a role the whole student row or nothing | While enrolled plus the live window, then pseudonymised (section 5) | Date of birth optional, off by default, and readable with the row by every role that reads the row. No photo, no national id (NFR-PRI-002, FR-STU-005) |
+| Guardian full name, one phone number, relationship, primary flag, consent or notice form reference and date | P2 | Contact about an absent child (FR-ATT-007), consent record | `school_admin`, `head_teacher`, `deputy_head`, discipline masters, and the class teacher for students on the roll today of the own stream. Never subject teachers, academic masters, storekeeper (FR-STU-007) | While the student is on the roll plus the live window, then deleted with the pseudonymisation (T21.85) | Name and one phone only. The consent reference is a form number, not a scan. No email, address, workplace or national id |
+| Student status events (kind, dates, states, other school name, reason) | P2 | History of admission, transfer, promotion, repeat, graduation, discontinuation | `school_admin`, `head_teacher`, `deputy_head`, class teacher of the current stream | Kind and dates kept for counts. Reason and other school name cleared on pseudonymisation (T21.86) | Reason is short free text with an advisory warning against medical detail (BR-012). Audit entry holds kind and states only (T21.46) |
+| Derived measures and at-risk flags (rate, streak, weekday pattern, trend) | P3 | Prompt to staff to follow up attendance | Roles that read the marks: deputy, discipline, head (approved marks), class teacher (own stream) | Computed when read, nothing stored, so they end with the marks (BR-018) | A flag is a prompt, not a finding. No illness detail. Punctuality is not measured (BR-047) |
+| Flag dismissal (reason, date, who) | P3 | Record that staff looked at a flag | Head, deputy, discipline, class teacher (own stream) | Live window, deleted on pseudonymisation | Reason is free text of 10 to 300 characters, advisory warning against medical detail |
+| Thresholds of the measures (11 numbers per school) | P5 | Configure the flags | All staff read, `school_admin` writes | Until the school leaves | No personal data |
+| Uploaded roll file | P2 | Import (S-STU-05) | The browser of `school_admin` only | Not stored on the server. Only valid rows are sent | Data minimisation by design |
 | Attendance marks (present, truant, permitted, sick) | P3 | Daily attendance, reports | Class teacher (own stream), discipline, deputy head. Head sees approved totals. Absentee names only for listed roles | Current plus two previous academic years, then names removed, aggregates kept (BR-018) | Category only. No free text per mark |
 | Absent-student follow-up (contact made, outcome category, next action date) | P3 | Discipline follow-up (R2) | Discipline masters, deputy head | Same | No health detail (FR-PRV-002) |
 | Staff name, phone, email, job title, sex | P1 | Accounts, notifications | Name to staff. Phone and email to `school_admin` and the person | While employed, then cleared after retention | Email and phone optional individually |
@@ -39,9 +45,9 @@ Classes: **P1** staff contact and account data. **P2** child identity (name, sex
 | Principle | Design measure |
 |-----------|----------------|
 | Purpose limitation | Every field has a purpose in the [data dictionary](../04-data/data-dictionary.md). A field without a purpose is not added (NFR-PRI-002) |
-| Data minimisation | Attendance status is four values. No diagnosis, no photos, no guardian numbers in R1 and R2. Guardian phone numbers are an open question for R3 (OQ-015) |
-| Need to know | Absentee names only for roles in the matrix. Counts to more roles than names. Head sees approved only |
-| Accuracy | Corrections by revision with history. Students' details editable by `school_admin` and stream roll roles |
+| Data minimisation | Attendance status is four values. No diagnosis, no photos, no national id. Guardian contact is one name and one phone. Derived measures are computed, not copied, so they create no second copy. Parent SMS is a separate decision and stays off by default (OQ-015) |
+| Need to know | Absentee names only for roles in the matrix. Guardian contact, status history and derived measures have narrower role lists than the student row (roles-and-permissions.md section 7). Counts to more roles than names. Head sees approved only |
+| Accuracy | Corrections by revision with history. Students' details and guardians are editable by `school_admin` only. Status is never edited, a wrong event is answered by a new event (BR-040) |
 | Storage limitation | Retention job and archive rule (section 5). Retention is enforced by code (NFR-PRI-005) |
 | Integrity and confidentiality | [security-and-threat-model.md](security-and-threat-model.md) |
 | Accountability | Audit log, processing agreement, processor register, yearly review |
@@ -49,14 +55,18 @@ Classes: **P1** staff contact and account data. **P2** child identity (name, sex
 
 ## 4. Children's data
 
-- The system holds names, sex and behaviour records of minors. Students are not users.
-- **Access** is role-scoped and enforced in the database. A subject teacher does not see absentee names. A storekeeper sees no student names.
+- The system holds names, sex, status history and behaviour records of minors, and the name and phone of their guardians. Students and guardians are not users.
+- **Access** is role-scoped and enforced in the database. A subject teacher reads the student rows of the streams where they teach and nothing else about the child: no absentee list, no guardians, no status history, no derived measures. A storekeeper sees no student names.
 - **Sick reason handling.** "Sick" is one of four statuses. There is no field for the illness, no note on the mark, and no report that groups by illness. The UI warns when a free-text note (lesson or conduct reports) contains words from a health keyword list (advisory, BR-012). If a teacher needs to tell the discipline master about an illness, it happens outside the system. This also covers the diagnosis risk on announcements, so the announcement editor applies the same advisory check.
 - **Sex** is recorded as M or F (BR-016, OQ-005) because official returns use it. This is a known limitation and not a statement about identity.
 - **Consent and lawful basis** for processing children's data by the school are the school's duty as controller. The operator provides the notice text and the agreement. The lawful basis and whether parental notices are required are **verify with a lawyer** (NFR-PRI-008).
 - **Exports** of names carry a watermark with the user and the date and are logged (FR-PRV-004). Reports with names are not sent by email.
 - **Screenshots** cannot be prevented. Training states the rule: no student lists on social messaging.
-- **Guardian contact, photos, national id, medical data, religion, tribe, disability:** not collected. If disability support is needed in a future release it requires a design review and a legal opinion.
+- **Lawful basis and notice (verify with a lawyer).** The school as controller decides the lawful basis for holding a child's record and for contacting guardians, and informs guardians. The operator supplies the notice text in Kiswahili and English and a place to record the reference and date of the form the school holds (`consent_ref`, `consent_on`). The system stores a reference, not a scan, and does not decide whether consent is needed. Whether consent or another basis applies to children's data under the Act was not read from the Act (NFR-PRI-008).
+- **Guardian contact handling.** Only `school_admin` writes it. It is used to contact a family about an absent child (FR-ATT-007), not for marketing, and not for SMS unless a later decision turns parent SMS on (OQ-015). A guardian link is ended, not deleted, while the student is on the roll, and everything goes at pseudonymisation. A guardian shared by siblings stays until the last sibling is pseudonymised.
+- **Derived measures and labelling risk.** A flag can label a child wrongly. The screens call it a prompt for staff and never a finding, a teacher can dismiss it with a reason, and the thresholds are the school's own. No flag leaves the system: there is no message to a guardian, no export of flags, and nobody outside the school reads them.
+- **Photos, national id, medical data, religion, tribe, disability:** not collected. If disability support is needed in a future release it requires a design review and a legal opinion.
+- **Real names only on a paid plan.** Student names and guardian contact are not loaded on a free database plan (BR-049, NFR-PRI-009, [ADR-0019](../decisions/0019-staged-hosting.md)).
 
 ## 5. Retention, archive and deletion
 
@@ -66,7 +76,7 @@ Detail of the mechanism: [ADR-0011](../decisions/0011-retention-and-archive.md).
 |------|------|
 | Live | Current and previous two academic years: full detail available to roles |
 | Archive at year +3 | A nightly job writes daily attendance summaries (counts per stream, day, sex, status) if not already written, then deletes the per-student marks. The counts stay. Lesson record detail is kept but notes are cleared. Follow-up detail is cleared, summary counts stay |
-| Students | Student rows stay while an enrolment exists in a live year. When the last enrolment leaves the live window the student row is **pseudonymised**: the name is replaced by a code, the admission number by a hash, unless the school chooses to keep a register of former students (OQ-006) |
+| Students | Student rows stay while an enrolment exists in a live year. When the last enrolment leaves the live window the student row is **pseudonymised**: the name parts become `Student` and a code, the admission number a hash, the date of birth is cleared, the guardians and their links are deleted, the free text of events and dismissals is cleared, unless the school chooses to keep a register of former students (OQ-006). Table by table: [retention-and-archive.md](../04-data/retention-and-archive.md) |
 | Staff | After deactivation, phone and email cleared after the retention period. The name stays in history rows as a label because history must remain readable |
 | Audit | 5 years, partition drop |
 | Receipts, tokens | 30 days, 60 days |
@@ -81,9 +91,9 @@ Procedure summary (full procedure in [data-subject-requests.md](../08-operations
 
 | Right | Mechanism |
 |-------|-----------|
-| Access | Operator receives the request from the school (controller). A function exports the person's records (staff profile, records authored, attendance marks of a student) to a reviewed file |
+| Access | Operator receives the request from the school (controller). A function exports the person's records (staff profile, records authored, or for a student the record, guardians, status events, enrolments, attendance marks and the derived measures computed at that moment) to a reviewed file |
 | Correction | The school corrects through normal screens. Approved records are corrected by revision |
-| Deletion | Pseudonymise a student or staff member across tables with one function that lists every table touched, writes an audit entry, and reports what was kept and why (for example aggregates and legal records) |
+| Deletion | Pseudonymise a student or staff member across tables with one function that lists every table touched (for a student it includes the guardians, links, event text and dismissals), writes an audit entry, and reports what was kept and why (for example aggregates and legal records) |
 | Objection or restriction | Flag on the student or staff member that removes them from optional processing (push, SMS). Core attendance cannot be switched off by a student |
 
 Response times and what the law requires are **verify with a lawyer**.
@@ -92,8 +102,9 @@ Response times and what the law requires are **verify with a lawyer**.
 
 | Party | Data seen | Location | Needed for | Note |
 |-------|-----------|----------|------------|------|
-| Database and authentication platform (Supabase on AWS) | All school data | Chosen region, none in Tanzania ([ADR-0006](../decisions/0006-hosting-and-data-residency.md)) | Core | Permit question is the main open point (OQ-002) |
-| Static hosting and CDN | None (public app files). IP addresses of visitors | Global | App delivery | No personal data in the files |
+| Database and authentication platform (Supabase on AWS) | All school data | Chosen region, none in Tanzania ([ADR-0006](../decisions/0006-hosting-and-data-residency.md)). Free plan for synthetic data only, Pro plan for real data ([ADR-0019](../decisions/0019-staged-hosting.md)) | Core | Permit question is the main open point (OQ-002) |
+| Static hosting and CDN (Cloudflare Pages primary, Vercel Hobby only as a non-commercial fallback with synthetic data) | None (public app files). IP addresses of visitors | Global | App delivery | No personal data in the files |
+| Object storage for encrypted database dumps (Cloudflare R2) | Encrypted copies of all school data. The provider cannot read them | Provider dependent | Backup ([backup-and-restore.md](../08-operations/backup-and-restore.md)) | Encryption key held by the operator, not by the provider |
 | FCM | Device token, generic text | Google infrastructure | Push (R2) | Generic text only |
 | SMS gateway | Phone number, generic text | Provider dependent | SMS (R2, optional) | Off by default |
 | Email sender | Email address, one-time code | Provider dependent | Resets | Choose a provider that supports TLS and has a processing agreement |

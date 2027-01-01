@@ -43,7 +43,7 @@ flowchart TD
 | Step | Detail | Target (internal) |
 |------|--------|--------------------|
 | Receive and log | Request register kept by the school, copy of the ID and type held by the operator. The register holds a request ID, dates, type and outcome, **not** the data | Same day |
-| Identity check | A staff member: the school knows them. A student: the request must come from the parent or guardian. How the school checks parenthood is its own process and a lawyer question, because the system holds **no guardian data** (FR-STU-005, OQ-015) | 5 working days |
+| Identity check | A staff member: the school knows them. A student: the request must come from the parent or guardian. The school can compare the person with the guardian recorded for the student (name, phone, relationship, consent form reference, FR-STU-006), but a match on the system is not proof. How the school checks parenthood is its own process and a lawyer question | 5 working days |
 | Instruction | Written (message or email) from the school's `school_admin` or `head_teacher` | |
 | Execution | Section 4 to 6 | 10 working days after instruction |
 | Check | A second person verifies the output before it leaves | |
@@ -52,7 +52,7 @@ flowchart TD
 
 ## 4. Access
 
-1. The operator runs the export function for the **person** (student or staff member), within the school only. It lists: profile and contact (staff), roll entry and enrolment history (student), attendance marks and statuses by date, follow-up entries about the person, records authored (staff), announcements and notifications addressed to the person, consent acceptances.
+1. The operator runs the export function for the **person** (student or staff member), within the school only. It lists: profile and contact (staff), for a student the roll entry with name parts, sex, status and date of birth if held, the enrolment history with form and term, the status events with dates, reasons and other school names, the guardians linked to the student, the attendance marks and statuses by date, the derived measures **computed at the moment of the export** (they are not stored, so the export is the only copy, and it states that flags are prompts for staff), the flag dismissals, follow-up entries about the person, records authored (staff), announcements and notifications addressed to the person, consent acceptances. For a guardian who asks about their own data: the guardian record and the list of linked students by name only.
 2. It does **not** include other people's data: a class list shows only the requested student. Reviewer comments about a teacher (for example a return reason) are included for the teacher, with the reviewer's name only if the lawyer says so.
 3. The file is reviewed by a second person, watermarked with the request ID and date, delivered through a signed link or in person, and deleted from the operator's side after the link expires.
 4. An audit entry records the event with identifiers only (no names).
@@ -63,7 +63,10 @@ flowchart TD
 
 | Data | Action | Kept and why |
 |------|--------|--------------|
-| Student profile | `pseudonymise_student`: name replaced by a code, admission number by a hash | A code row so that historic aggregates remain valid |
+| Student profile | `pseudonymise_student`: first name becomes `Student`, middle name is removed, last name becomes a code (so the full name is `Student <code>`), admission number becomes a hash, date of birth is cleared | A code row so that historic aggregates remain valid |
+| Guardians of the student | The links are deleted, and a guardian linked to no other student is deleted (T21.85). A guardian who also has another child in the school stays until that child is pseudonymised | Nothing. The school keeps the paper consent form in its own files |
+| Status events | Kind and dates stay. The reason and the other school name are cleared (T21.86) | Counts of transfers and graduations |
+| Flag dismissals and derived measures | Dismissals are deleted (free text). Measures are not stored and need no deletion. They cannot be computed once the marks are gone | Nothing |
 | Attendance marks | Already deleted after the live window. Within the window, marks are kept unless the lawyer says the school must delete | The school's record duty (OQ-006) |
 | Attendance summaries | Kept. They hold counts only | Aggregates are not personal data if no one can be identified (lawyer to confirm) |
 | Free text that might name the student (announcements, conduct reports, notes) | Search and clear text that names the student | |
@@ -76,11 +79,11 @@ flowchart TD
 
 ## 6. Correction
 
-The school corrects through normal screens. Student name or admission number by `school_admin` (S-ADM-14). Attendance status after approval by a correction revision with a reason, reviewed like any revision (FR-ATT-010). The operator helps only when the screens cannot do it, with a second person watching. The previous approved figures stay in history.
+The school corrects through normal screens. Student name parts, sex, date of birth or admission number, and guardian name or phone, by `school_admin` (S-STU-03). A wrong status is not edited: the school records the event that corrects it, for example a readmission after a mistaken transfer out (S-STU-04). A typo in the reason of an event cannot be corrected today (a known gap, [state-machines.md section 7](../02-requirements/state-machines.md#7-student-status)). Attendance status after approval by a correction revision with a reason, reviewed like any revision (FR-ATT-010). The operator helps only when the screens cannot do it, with a second person watching. The previous approved figures stay in history.
 
 ## 7. Restriction or objection
 
-A flag on the student or staff member removes them from optional processing. In R1 and R2 this means no push or SMS to that person. The record of attendance itself cannot be switched off by the student. Reports that the school must produce still include the person.
+A flag on the student or staff member removes them from optional processing. In R1 and R2 this means no push or SMS to that person. A guardian can ask that their phone number is not used: `school_admin` ends the link (`ended_on`) or removes the number, and the discipline masters then have nothing to call. The at-risk flags are never sent to anyone, so there is nothing to switch off there. The record of attendance itself cannot be switched off by the student. Reports that the school must produce still include the person.
 
 ## 8. Data subject request record
 

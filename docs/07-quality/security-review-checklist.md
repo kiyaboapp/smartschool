@@ -32,6 +32,10 @@ How to use: each line is answered **Yes, No or N/A** with evidence (a test ID, a
 | 2.13 | Audit log is append-only even for the owner, partitions are not readable directly, detail keys are allow-listed | T13 | Yes |
 | 2.14 | Retention functions are not callable by users (T16.1) | T16 | Yes |
 | 2.15 | Support grants are time-boxed, read-only and audited (R3, I8) | T14 | Yes |
+| 2.16 | Student data by role matches [roles-and-permissions.md section 7](../02-requirements/roles-and-permissions.md#7-student-data-by-role-and-field): guardians, status events and derived measures are unreadable to subject teachers, academic masters and the storekeeper (I12, I13, I14) | AT-124, AT-126, AT-130, AT-136, T21 | Yes |
+| 2.17 | Derived views are `security_invoker`, no materialized view and no stored measure column exist (I14) | AT-134, T21.6 | Yes |
+| 2.18 | The status of a student cannot be written by a user. Events are append-only (BR-040) | AT-129, T21.38 to T21.40 | Yes |
+| 2.19 | Student and guardian tables and views show no row of another school to any persona (I1) | AT-146, T21.81, T21.82 | Yes |
 
 ## 3. Definer register review (each release)
 
@@ -80,6 +84,7 @@ Open item: which role owns the definer functions on the hosted database (OQ-027)
 | 5.7 | Report functions have timeouts and row limits (D2) | Test | No |
 | 5.8 | Error responses hold no stack traces, SQL or personal data | Review | Yes |
 | 5.9 | Exports carry watermark and create an audit event (FR-PRV-004) | AT-073 | R2 |
+| 5.10 | Roll import: the file is parsed in the browser and not stored, at most 2,000 rows, server re-validates every row, no guardian phone in any export (I12, I16, NFR-PER-007, FR-STU-007) | AT-060, AT-131, AT-141 | Yes |
 | 5.10 | Server functions (few) verify caller and role in the database before any privileged call (E4) | Review | Yes |
 
 ## 6. Files (T8, I7)
@@ -96,7 +101,7 @@ Open item: which role owns the definer functions on the hosted database (OQ-027)
 
 | # | Check | Evidence | Block |
 |---|-------|----------|-------|
-| 7.1 | Marker test: no student name, reason text or phone number in logs, audit, notifications, push or monitoring payloads | AT-056, AT-118 | Yes |
+| 7.1 | Marker test: no student name, guardian name or phone, reason text or event reason in logs, audit, notifications, push or monitoring payloads | AT-056, AT-118, T21.46 | Yes |
 | 7.2 | No personal data in URLs | Review | Yes |
 | 7.3 | Push and SMS text is generic | AT-076, AT-077 | R2 |
 | 7.4 | Log retention matches the provider plan and the privacy plan | Config | No |
@@ -115,12 +120,13 @@ Open item: which role owns the definer functions on the hosted database (OQ-027)
 
 | # | Check | Evidence | Block |
 |---|-------|----------|-------|
-| 9.1 | Production is on a paid plan with daily backups and no pausing (NFR-AVA-005) | Screenshot | Yes |
+| 9.1 | Production is on a paid plan with daily backups and no pausing (NFR-AVA-005). No real student name or guardian contact exists on a free plan (NFR-PRI-009, BR-049) | Screenshot, AT-142 | Yes |
+| 9.1a | The daily encrypted dump to R2 ran in the last 30 hours and the encryption key is held by the operator (NFR-AVA-007) | AT-144 | Yes |
 | 9.2 | A restore drill was done this term with a written result (NFR-AVA-003) | Drill report | Yes |
 | 9.3 | Secrets rotated this year and on staff change. Different keys per environment | Log | Yes |
 | 9.4 | CI has minimal permissions. Actions are pinned. Lockfile present. Second person reviews release branch changes | Config | Yes |
 | 9.5 | Rollback works within 15 minutes (NFR-OPS-002) | Drill | R2 |
-| 9.6 | Incident contacts and the breach runbook are current. The breach notification deadline is filled in from the lawyer ([legal-checklist.md](../06-delivery/legal-checklist.md) L-12) | Document | Yes before pilot |
+| 9.6 | Incident contacts and the breach runbook are current. The 24, 48 and 72 hour steps are rehearsed ([ADR-0020](../decisions/0020-breach-notification-policy.md)), and the legal deadline is filled in from the lawyer ([legal-checklist.md](../06-delivery/legal-checklist.md) L-12) | Document, AT-143 | Yes before the first real student data |
 | 9.7 | Alerts fire to a person on school days (see [monitoring-and-incidents.md](../08-operations/monitoring-and-incidents.md)) | Test alert | Yes |
 
 ## 10. Penetration test scope (before the first paying school, NFR-SEC-009)

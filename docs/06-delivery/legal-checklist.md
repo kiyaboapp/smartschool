@@ -49,7 +49,7 @@ Status values: **Open**, **In progress**, **Done**. Every item starts **Open**. 
 | L-11 | Retention periods (OQ-006, ADR-0011, BR-018). Until confirmed the provisional periods go into the agreement as provisional | Lawyer | G1 (provisional), final before second school | Agreement clause | Open |
 | L-12 | Breach notification deadline and content (section 2). Confirm or replace the internal 72 hour standard in [breach-notification-policy.md](../08-operations/breach-notification-policy.md) and fill in [monitoring-and-incidents.md](../08-operations/monitoring-and-incidents.md) with the verified deadline | Lawyer | G1 | Note | Open |
 | L-13 | Data subject request handling and response times ([data-subject-requests.md](../08-operations/data-subject-requests.md)) | Lawyer | G1 | Note | Open |
-| L-14 | Data minimisation review: confirm the field register has no diagnosis, guardian contact, national ID or photos (NFR-PRI-002) | Product owner | G1 | Data dictionary review | Open |
+| L-14 | Data minimisation review: confirm the field register has no diagnosis, national ID or photos, that guardian contact is only a name and one phone, and that the date of birth is optional (NFR-PRI-002) | Product owner | G1 | Data dictionary review | Open |
 | L-15 | Data protection impact assessment: fill in the outline ([data-protection-checklist-and-dpia.md](../07-quality/data-protection-checklist-and-dpia.md)) and ask the lawyer whether the law requires one | Product owner, lawyer | G1 | Completed DPIA | Open |
 | L-16 | Pilot agreement with the school: scope, duration, free of charge, stop rule, data return ([pilot-plan.md](pilot-plan.md)) | Product owner | G1 | Signed copy | Open |
 | L-17 | Terms of service and acceptable use for users (no shared accounts, no medical detail) | Lawyer | Before second school | Document | Open |
@@ -68,7 +68,7 @@ Status values: **Open**, **In progress**, **Done**. Every item starts **Open**. 
 3. May a pilot with real student names start before registration completes, and under what written conditions (OQ-001)?
 4. Does hosting the database on a platform in Europe or Asia Pacific need a cross-border transfer **permit**, and what would the application contain and how long would it take (OQ-002)? Is a standard contract enough, or is a permit per destination required?
 5. What is the deadline and form of notice of a personal data breach to the Commission, to the controller and to data subjects?
-6. What basis and notice are needed for children's data, and who must inform parents: the school or the operator?
+6. What basis and notice are needed for children's data, for the contact details of guardians, and for attendance-derived flags about a child, and who must inform parents: the school or the operator? Is a consent form required, or is a notice enough?
 7. What retention periods apply to attendance registers and teaching records (OQ-006)? Is pseudonymisation of former students acceptable?
 8. What are the rights of data subjects, and the deadline to answer a request?
 9. What SMS rules (sender ID, consent, opt-out) apply to school notices (OQ-013)?
@@ -80,7 +80,9 @@ Status values: **Open**, **In progress**, **Done**. Every item starts **Open**. 
 | Control | Where |
 |---------|-------|
 | Tenant isolation in the database, tested | [ADR-0007](../decisions/0007-tenant-isolation.md), [rls-tests.sql](../04-data/rls-tests.sql) |
-| No diagnosis field, no guardian contacts, category reasons only | FR-PRV-002, FR-STU-005, [data-dictionary.md](../04-data/data-dictionary.md) |
+| No diagnosis field, guardian contact limited to a name and one phone with role limits, category reasons only | FR-PRV-002, FR-STU-005, FR-STU-006, FR-STU-007, [roles-and-permissions.md](../02-requirements/roles-and-permissions.md) section 7, [data-dictionary.md](../04-data/data-dictionary.md) |
+| Student status history, derived flags computed not stored, no flag sent out | ADR-0018, BR-040 to BR-046, [derived-student-measures.md](../04-data/derived-student-measures.md) |
+| No real student names on a free database plan | NFR-PRI-009, BR-049, [ADR-0019](../decisions/0019-staged-hosting.md) |
 | Audit log of identifiers only | [audit-and-logging.md](../03-architecture/audit-and-logging.md) |
 | Retention and archive job | [retention-and-archive.md](../04-data/retention-and-archive.md), ADR-0011 |
 | Data subject request procedure | [data-subject-requests.md](../08-operations/data-subject-requests.md) |

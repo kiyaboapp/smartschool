@@ -1,12 +1,14 @@
 # Security and threat model
 
-Requirements: NFR-SEC-001 to NFR-SEC-010, NFR-PRI-002, NFR-PRI-007, FR-SCH-003, FR-SCH-005, BR-001, BR-004, BR-005. This is a design-time model. A penetration test by an independent party is required before the first paying school (NFR-SEC-009).
+Requirements: NFR-SEC-001 to NFR-SEC-010, NFR-PRI-002, NFR-PRI-007, NFR-PRI-009, NFR-AVA-005 to NFR-AVA-007, FR-SCH-003, FR-SCH-005, FR-STU-005 to FR-STU-013, BR-001, BR-004, BR-005, BR-040 to BR-049. This is a design-time model. A penetration test by an independent party is required before the first paying school (NFR-SEC-009).
 
 ## 1. What we protect
 
 | Asset | Why it matters | Class (see [privacy-and-data-protection.md](privacy-and-data-protection.md)) |
 |-------|----------------|-------------------------------------------------------------------------------|
-| Student names, sex, admission numbers, enrolment | Children's personal data | High |
+| Student names (three parts), sex, admission numbers, date of birth if held, enrolment, status history | Children's personal data | High |
+| Guardian names and phone numbers | Adults linked to children. Useful to someone who wants to contact or locate a child | High |
+| Derived measures and at-risk flags | Can label a child wrongly, and show who is often absent | High |
 | Attendance marks and absentee lists | Behaviour data about children (truant, sick) | High |
 | Staff names, phone numbers, email, attendance, explanations for missed lessons | Employment data | High |
 | Review decisions, return reasons, Head comments | Performance evidence about teachers | Medium |
@@ -96,9 +98,14 @@ Each row: threat, where it applies, the control in this design, and residual ris
 | I9 | Information disclosure | Leak of privileged keys | Repository, build | Secret scanning in CI, keys only in the server function environment, no service key in the client bundle, rotation runbook | Low to medium |
 | I10 | Information disclosure | Error messages reveal whether an account exists | Sign-in and reset | Generic responses | Low |
 | I11 | Information disclosure | Data in transit to and from a non-Tanzanian region | Network and hosting | TLS 1.2 or higher, HSTS. Cross-border rules per [ADR-0006](../decisions/0006-hosting-and-data-residency.md) | Legal question, not technical |
+| I12 | Information disclosure | Exfiltration of the student roll by an insider or a stolen account: one sign-in reads every name of the school | Students, guardians | Role list per field (roles-and-permissions.md section 7), two-factor for leadership and `school_admin` (FR-AUT-005, FR-AUT-006), list paged in blocks of 50, exports watermarked and audited (FR-PRV-004), no guardian phone in any export (FR-STU-007), rate limit on list calls, no student data in support grants (FR-SCH-005) | Medium. A leader with a valid session can read the whole school. Audit shows exports, not reads |
+| I13 | Information disclosure | Misuse of guardian contact: a discipline master or class teacher uses a guardian phone for a private purpose, or a leaver keeps a copy | Guardians | Guardian rows readable only by the listed roles (T21.12 to T21.18). The class teacher loses access when the student leaves the own roll (T21.34). Only `school_admin` writes. Training rule and a line in the staff notice. The device cache holds no guardian rows ([offline-first-and-sync.md](offline-first-and-sync.md)) | Medium. Reading is not logged per row. A person can copy a number by hand |
+| I14 | Information disclosure | Derived flags read by someone who should not, or used as a judgement of a child | At-risk list | The views run as the caller (`security_invoker`, T21.55 to T21.62). Subject teachers, academic masters and the storekeeper read none. Screens say "a prompt, not a finding" and allow dismissal with a reason | Low to medium. Labelling by staff is a school practice matter |
+| I15 | Information disclosure | Cross-border transfer of children's names and guardian phones to a host outside Tanzania without the permit | Hosting | Gate in ADR-0006 and ADR-0019: lawyer's note, permit or in-country host, processing agreement, PDPC registration, before Stage 1. Only synthetic data before | Legal, open (OQ-002). Not a technical control |
+| I16 | Information disclosure | Roll import file left on a server or in a chat | Import | The file is parsed in the browser and not stored. Only valid rows are sent. Training rule: delete the file after import | Low. The school keeps its own copy |
 | D1 | Denial of service | Flooding sign-in, reset or code requests (also SMS cost abuse) | Auth | Rate limits, CAPTCHA, SMS caps | Medium |
 | D2 | Denial of service | Expensive report queries | Database | Query timeout, row limits, summary tables, per-user rate limit on report functions | Low to medium |
-| D3 | Denial of service | Free-tier project pausing or quota exhaustion | Platform | Paid plan with no pausing in production (NFR-AVA-005), spend cap awareness, monitoring of usage | Low |
+| D3 | Denial of service | Free-tier project pausing, quota exhaustion, or loss of a free project with no backup | Platform | Real data only on the paid plan with daily backups (Stage 1, NFR-AVA-005, NFR-AVA-006). Daily encrypted dump to R2 from Stage 0 (NFR-AVA-007). Usage monitoring. The free plan holds synthetic data only (BR-049) | Low from Stage 1. **High if real names were loaded on the free plan**, which is why the gate exists |
 | D4 | Denial of service | Morning peak when all class teachers submit | Database | Load test (NFR-SCL-002), connection pooling, small transactions | Low to medium |
 | D5 | Denial of service | Loss of the hosting provider or region | Availability | Backups with restore drill each term, exit plan ([ADR-0005](../decisions/0005-tech-stack.md)), paper fallback in the runbook | Medium: single provider |
 | D6 | Denial of service | Locking all admins out (lost two-factor, suspended last admin) | Access | BR-008 last admin protection, recovery codes, platform admin recovery path | Low |
@@ -120,6 +127,8 @@ Each row: threat, where it applies, the control in this design, and residual ris
 | A reviewer bulk-approves without reading | Not prevented technically. The UI shows time between open and approve only to the school's leadership as an aggregate, not to discipline individuals. Considered and deferred because it is a labour relations matter |
 | Attendance manipulated to hide truancy | Reviewer sees names and status. Revisions keep history (BR-009). Trend reports show sudden changes |
 | Exported attendance lists shared on messaging apps | Watermark with user and date (FR-PRV-004), export audited, guidance in training. Cannot be fully prevented |
+| A guardian phones the school and asks for the attendance record of another family's child | Staff give records only to the guardian linked to the child. The system shows the guardian list of a student, not a search by phone number, so there is no lookup from a phone to a child |
+| A wrong flag labels a child as a truant | A flag is a prompt. It can be dismissed with a reason. Only active students are listed. Nothing is sent to a guardian |
 
 ## 5. Security controls by layer (checklist source)
 
@@ -143,5 +152,7 @@ Each row: threat, where it applies, the control in this design, and residual ris
 | Operator key custody and break-glass procedure written | Product owner | Before pilot |
 | Decide malware scanning | Product owner | R2 |
 | Penetration test scope and vendor | Product owner | Before first paying school (NFR-SEC-009) |
-| Lawyer confirms breach notification deadline (NFR-PRI-007) | Lawyer | Before pilot |
+| Lawyer confirms breach notification deadline (NFR-PRI-007) | Lawyer | Before the first real student data (Stage 1) |
+| Lawyer confirms controller and processor roles of the school and SmartSchool ([ADR-0021](../decisions/0021-operator-and-processor-roles.md)) | Lawyer | Before Stage 1 |
+| Decide whether reads of guardian contact need an audit entry per read | Product owner | Before Stage 1 |
 | Review of the definer register | Second developer or external reviewer | Each release |

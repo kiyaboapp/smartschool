@@ -31,7 +31,7 @@ The design is built for weak networks, shared low-end Android phones, and small 
 | Tell the truth about gaps | "Not entered" is never shown as "not taught" or as zero absent. See [ADR-0004](../decisions/0004-not-entered-semantics.md). |
 | Review is separate from entry | Nobody approves their own record. Fallback never deadlocks. See [ADR-0003](../decisions/0003-fallback-approver-design.md). |
 | Roles are duties, not titles | See [ADR-0002](../decisions/0002-canonical-role-model.md). |
-| Collect less | Only data with a purpose. No diagnoses, no guardian contacts in the first releases. |
+| Collect less | Only data with a purpose. No diagnoses, no photos, no national ID. Guardian contact is only a name and one phone, read by few roles (ADR-0018). |
 | Works on a bad day | Low bandwidth, cheap phones, power cuts. Drafts should survive. |
 | Schools own their data | Export and deletion are part of the product. |
 | Plan before building | See [ADR-0001](../decisions/0001-docs-only-first.md). |

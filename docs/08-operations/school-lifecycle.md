@@ -39,7 +39,8 @@ Roles: `platform_admin` (operator) and the school's first `school_admin`. Time i
 | 10 | Subjects and syllabus topics (CSV import, FR-ORG-004) | `chief_academic` or `school_admin` | S-ADM-08, S-ADM-09 | Import report clean |
 | 11 | Period grid, timetable with clash check, duty roster, holidays | `school_admin`, `chief_academic` | S-ADM-10, S-ADM-12, S-ADM-13 | Timetable published |
 | 12 | Staff accounts and roles. In R1 one by one. CSV import in R2 (FR-USR-008). Temporary passwords handed over in person or by the office | `school_admin` | S-ADM-01, 02, 04 | Every staff member has an account and a role |
-| 13 | Student roll by CSV with preview (FR-STU-003), then enrolment into streams | `school_admin` | S-ADM-14, S-ADM-15 | Each class teacher has checked their stream |
+| 13 | Student roll by CSV or spreadsheet with preview and duplicate handling (FR-STU-003, FR-STU-014), each student with an admission event, an enrolment and, if the file has them, a guardian. **Only from Stage 1 for real names** (NFR-PRI-009, BR-049): a school that starts on the free stage uses synthetic names | `school_admin` | S-STU-05, S-STU-01 | Each class teacher has checked their stream. The guardians of every student are present or the school knows which are missing |
+| 13a | Alert thresholds of the school reviewed (defaults are untuned starting values, [derived-student-measures.md](../04-data/derived-student-measures.md) section 4) | `school_admin` with `deputy_head` | S-STU-11 | Decision recorded with the sponsor |
 | 14 | Training sessions by role ([training-and-onboarding.md](../06-delivery/training-and-onboarding.md)) | Operator and liaison | Demo school | Assessments passed |
 | 15 | Privacy notice shown and accepted at each person's first sign-in (FR-PRV-001) | Each user | S-AUT-03 | Acceptance recorded |
 | 16 | Go-live check: one full day in parallel with paper, review chain tested with real people, fallback tested with a delegation | Operator, liaison | | Pilot stage criteria |
@@ -68,7 +69,7 @@ Roles: `platform_admin` (operator) and the school's first `school_admin`. Time i
 | 2 | Produce and keep the year reports | Term and year attendance, teaching and missed-lesson reports, exported as PDF or printed (school's own record, R2 PDF) |
 | 3 | Create the next academic year and its terms | S-ADM-06 |
 | 4 | Create next year's streams | S-ADM-07. Streams are per year |
-| 5 | **Promotion** (FR-STU-004, S-ADM-16): move each student to the next form, keep repeaters, record transfers out and graduates (Form IV leavers at O-level schools, Form VI leavers at A-level schools). Preview first. Nothing is deleted. Old enrolments stay | `school_admin`, with class teachers' lists |
+| 5 | **Promotion** (FR-STU-004, S-ADM-16 for the whole year in R2, S-STU-04 for one student in R1): record a `promoted` or `repeated` event for each student and add the enrolment of the next year, record transfers out and graduates (Form IV leavers at O-level schools, Form VI leavers at A-level schools). Preview first. Nothing is deleted. Old enrolments and events stay | `school_admin`, with class teachers' lists |
 | 6 | Copy the timetable as a draft for the new year | `chief_academic` |
 | 7 | Staff changes for the year | `school_admin` |
 | 8 | Archive job | Runs nightly. Data older than the live window (current plus two previous academic years, provisional OQ-006) is archived: marks deleted after summaries are proven, notes cleared, students pseudonymised when no live enrolment remains. The dry run and the rules are in [retention-and-archive.md](../04-data/retention-and-archive.md) |
@@ -85,7 +86,10 @@ Whether the school wants a register of former students that is kept longer (inst
 | Class teacher absent for some days | Delegation or timetable cover (R2) | FR-USR-006, FR-ORG-009 |
 | New teacher | Create account, assign roles, training | FR-USR-001 |
 | Lost phone | Suspend or revoke sessions from the device list (R2), issue a new temporary password when needed | FR-AUT-003, FR-AUT-007 |
-| Student transfers in or out | Update enrolment, history kept | FR-STU-004 |
+| Student transfers in or out | Record the event (transfer in with the first enrolment, transfer out with its date and the other school as free text). The open enrolment ends on that date, guardians stay, history kept (S-STU-04) | FR-STU-004, BR-041 |
+| Student discontinues, graduates or dies | Record `discontinued` (reason required), `graduated` or `deceased`. The student leaves the roll and the at-risk list. No detail about the reason for a death or an illness is recorded | FR-STU-004, BR-012 |
+| Student returns after a transfer or discontinuation | Record `readmitted`, then add an enrolment with reason `readmission`. The roll does not reopen by itself | BR-041 |
+| Guardian changes phone number or relationship | `school_admin` edits the guardian. Ending a link needs the end date | FR-STU-006 |
 
 ## 6. Suspension
 
