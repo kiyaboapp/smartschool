@@ -110,35 +110,43 @@ The first plan named `wireframes-auth-and-admin.md`, `wireframes-attendance.md`,
 
 | File | Status | Purpose |
 |------|--------|---------|
-| `06-delivery/README.md` | Planned | Delivery overview. |
-| `06-delivery/development-process.md` | Planned | Branches, reviews, definition of done. |
-| `06-delivery/environments-and-ci.md` | Planned | Environments, pipeline, secrets handling. |
-| `06-delivery/estimates.md` | Planned | Per release estimate with assumptions and rework. |
-| `06-delivery/pilot-plan.md` | Planned | Pilot school agreement, gates, measures, exit criteria. |
-| `06-delivery/training-and-onboarding.md` | Planned | Training for each role, guides, support hours. |
-| `06-delivery/legal-checklist.md` | Planned | PDPC registration, contracts, notices. Items to verify with a lawyer. |
+| [06-delivery/README.md](06-delivery/README.md) | Done | Delivery overview, plan in one picture, decisions needed. |
+| [06-delivery/development-process.md](06-delivery/development-process.md) | Done | Team roles, branches, reviews, migration rules, definition of done (13 checks), keeping documents true. |
+| [06-delivery/environments-and-ci.md](06-delivery/environments-and-ci.md) | Done | Local, development, staging, production. CI pipeline, secrets, rollback, Android build and Play fee. |
+| [06-delivery/estimates.md](06-delivery/estimates.md) | Done | Bottom-up estimate of 28 work packages with ranges, test of the source's 20-week claim, delivery slices, options, backlog of 18 epics. |
+| [06-delivery/pilot-plan.md](06-delivery/pilot-plan.md) | Done | Pilot preconditions (Gate 1), stages A to C, measures, exit criteria (Gate 2), risks. |
+| [06-delivery/training-and-onboarding.md](06-delivery/training-and-onboarding.md) | Done | Training per role, materials, schedule, support model, measures. |
+| [06-delivery/legal-checklist.md](06-delivery/legal-checklist.md) | Done | What was verified from PDPC pages, what could not be verified, 24 checklist items, questions for the lawyer. |
+
+The first plan named `roadmap.md`, `work-breakdown.md`, `backlog.md`, `definition-of-done.md`, `team-and-roles.md`, `estimation-and-risk.md`, `environments-and-cicd.md`, `branching-and-releases.md`, `rollout-and-pilot.md` and `cost-model.md` in this folder. Their content is in [estimates.md](06-delivery/estimates.md) (estimate, work breakdown, backlog), [development-process.md](06-delivery/development-process.md) (team, branches, releases, definition of done), [environments-and-ci.md](06-delivery/environments-and-ci.md), [pilot-plan.md](06-delivery/pilot-plan.md) and [cost-model.md](08-operations/cost-model.md). The risk register is in [07-quality](07-quality/risk-register.md). The release roadmap itself is in the roadmap section.
 
 ## 07 Quality
 
 | File | Status | Purpose |
 |------|--------|---------|
-| `07-quality/README.md` | Planned | Quality overview. |
-| `07-quality/test-strategy.md` | Planned | Levels, tools, tenant and role tests, data. |
-| `07-quality/performance-test-plan.md` | Planned | Devices, throttling profile, budgets. |
-| `07-quality/security-review-checklist.md` | Planned | Pre-release security review and penetration test scope. |
-| `07-quality/risk-register.md` | Planned | Risks with likelihood, impact, mitigation, owner. |
+| [07-quality/README.md](07-quality/README.md) | Done | Quality overview, what is proven and what is not, gates. |
+| [07-quality/acceptance-test-catalogue.md](07-quality/acceptance-test-catalogue.md) | Done | 106 acceptance tests with level and evidence. AT-001 to AT-059 reused, AT-060 to AT-086 and AT-101 to AT-120 added. Coverage of all 75 Must requirements. |
+| [07-quality/test-strategy.md](07-quality/test-strategy.md) | Done | Levels, tenant and role tests, state machines, mutation checks, offline, accessibility, PDF, data, defect severity. |
+| [07-quality/performance-test-plan.md](07-quality/performance-test-plan.md) | Done | Reference device and network, budgets with arithmetic, client and server scenarios, load test. |
+| [07-quality/security-review-checklist.md](07-quality/security-review-checklist.md) | Done | Pre-release checklist by layer, definer register review, penetration test scope. |
+| [07-quality/risk-register.md](07-quality/risk-register.md) | Done | 22 risks with likelihood, impact, score, mitigation, owner and early warning. |
+| [07-quality/data-protection-checklist-and-dpia.md](07-quality/data-protection-checklist-and-dpia.md) | Done | Privacy duties checklist and DPIA outline with scored risks to individuals. Legal items to verify. |
+
+The first plan named `acceptance-test-catalogue.md` and `data-protection-checklist-and-dpia.md` in this folder (both exist now and are added to the index) and `security-review-checklist.md`, `test-strategy.md` as listed.
 
 ## 08 Operations
 
 | File | Status | Purpose |
 |------|--------|---------|
-| `08-operations/README.md` | Planned | Operations overview. |
-| `08-operations/runbook.md` | Planned | Top support problems and fixes. |
-| `08-operations/backup-and-restore.md` | Planned | Backups, restore test each term. |
-| `08-operations/monitoring-and-incidents.md` | Planned | Monitoring, alerts, incident and breach response. |
-| `08-operations/data-subject-requests.md` | Planned | Procedure for access, correction, deletion. |
-| `08-operations/cost-model.md` | Planned | Monthly cost per school, SMS cap, pricing inputs. |
-| `08-operations/school-lifecycle.md` | Planned | Onboarding, term and year rollover, offboarding and export. |
+| [08-operations/README.md](08-operations/README.md) | Done | Operations overview, operating model, responsibilities. |
+| [08-operations/runbook.md](08-operations/runbook.md) | Done | Top 10 support problems, routine tasks. |
+| [08-operations/backup-and-restore.md](08-operations/backup-and-restore.md) | Done | What is backed up, retention of copies, restore drill each term, real restore, report template. |
+| [08-operations/monitoring-and-incidents.md](08-operations/monitoring-and-incidents.md) | Done | Signals, severity, incident steps, breach notification (deadline to verify), rehearsal. |
+| [08-operations/data-subject-requests.md](08-operations/data-subject-requests.md) | Done | Procedure for access, correction, deletion, restriction. Deadlines to verify. |
+| [08-operations/cost-model.md](08-operations/cost-model.md) | Done | Monthly cost per school in TZS and USD, verified and estimated inputs, SMS gateways, break-even. |
+| [08-operations/school-lifecycle.md](08-operations/school-lifecycle.md) | Done | Status, onboarding, term start, year end and promotion, leavers, suspension, offboarding and export. |
+
+The first plan named `monitoring-and-alerting.md`, `incident-response.md`, `support-model.md`, `onboarding-a-school.md`, `end-of-year-rollover.md` and `decommission-and-export.md`. Their content is in [monitoring-and-incidents.md](08-operations/monitoring-and-incidents.md) (alerts, incidents, breach), [training-and-onboarding.md](06-delivery/training-and-onboarding.md) (support hours and model) and [school-lifecycle.md](08-operations/school-lifecycle.md) (onboarding, rollover, offboarding).
 
 ## 09 Roadmap
 
@@ -170,7 +178,7 @@ The first plan named `wireframes-auth-and-admin.md`, `wireframes-attendance.md`,
 
 ## Counts
 
-81 of 101 files are done. Update this table when a planned file is created.
+102 of 103 files are done. The only planned file is `09-roadmap/README.md`. Update this table when a planned file is created.
 
 ## ID schemes
 

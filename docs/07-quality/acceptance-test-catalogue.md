@@ -1,0 +1,393 @@
+# Acceptance test catalogue
+
+This catalogue lists every acceptance test of the product with its requirement links, steps, expected result and **automation level**. It reuses the 59 tests of [acceptance-criteria.md](../02-requirements/acceptance-criteria.md) **unchanged in number and meaning** (AT-001 to AT-059, the first six are the source tests) and extends them so that every requirement that is Must **and** every Should or Could requirement has a test, and every measurable non-functional requirement has a check.
+
+- **AT-001 to AT-059:** defined in [acceptance-criteria.md](../02-requirements/acceptance-criteria.md). If the wording there and here differ, that file is the baseline and this file must be corrected. Columns here add the level and the evidence.
+- **AT-060 to AT-086:** new functional tests for Should and Could requirements that had no test. Defined here.
+- **AT-087 to AT-099:** reserved for functional tests found during the build.
+- **AT-101 to AT-120:** quality attribute tests for NFR targets (security, performance, availability, operations, maintainability). Defined here.
+
+New IDs do not reuse or renumber any existing ID. Role codes, state names and names such as Asha and Juma follow the acceptance-criteria file. Test data baseline: School A "Mlimani Secondary" and School B "Bahari Secondary", as defined there.
+
+## 1. Automation levels
+
+| Level | Meaning | Runs in | Evidence |
+|-------|---------|---------|----------|
+| SQL | The rule is checked in the database suite under a non-owner role with `request.jwt.claim.sub` set per person | CI on every pull request | [rls-tests.sql](../04-data/rls-tests.sql), section T-number in the column "Suite evidence today" |
+| SQL + E2E | The rule is proven in SQL. The screen behaviour (button hidden, message shown) needs an end-to-end test | CI, then staging | SQL section plus a browser test |
+| E2E | Browser or API test against a running stack with seeded synthetic data. Includes real identity provider behaviour | Staging on merge | Test script per AT |
+| Job | A scheduled job or function tested directly with controlled time | CI with a fake clock, and staging | Job log and result rows |
+| Unit | Pure function or string check | CI | Test file |
+| Measured | A tool produces a number that is compared to a budget | CI or scheduled run | Report. See [performance-test-plan.md](performance-test-plan.md) |
+| Drill | A rehearsed operation with a written result | Each term or release | Drill report |
+| Manual | A person performs it and records the result | Before each release | Checklist |
+
+Combined levels such as "E2E + Job" mean both parts are needed.
+
+**What "Suite evidence today" means.** It names the sections of the validated draft suite (373 checks on PostgreSQL 19.0 with a Supabase stub, see [04-data README](../04-data/README.md)) that already exercise the database rule. It is **not** a claim that the whole AT passes: where the level also names E2E, the user-visible part is still to be written. "none" means no check exists yet. "partial" means related checks exist but not the exact scenario. The mapping from tests to acceptance tests was done by reading the test labels and was not machine-checked (the SQL file does not cite AT IDs). Confirm it in WP-18 ([estimates.md](../06-delivery/estimates.md)).
+
+## 2. Tests AT-001 to AT-059 (from the requirements)
+
+### Tenancy and access
+
+| ID | Covers | Steps | Expected | Level | Suite evidence today | Rel |
+|----|--------|-------|----------|-------|----------------------|-----|
+| AT-001 (source test) | FR-SCH-003, BR-001 | Given: A user of School A holds `deputy_head`. When: They request attendance, lessons, students or files of School B by any path, including guessed identifiers. | No School B row or file is returned. The response is the same as for a record that does not exist. | SQL | T2 | R1 |
+| AT-002 (source test) | FR-USR-004, BR-007 | Given: Asha is `class_teacher` of Form II A. When: She opens attendance of Form II B, including by editing the request. | The form is not offered, and a direct write is rejected by the database. | SQL + E2E | T3 | R1 |
+| AT-003 (source test) | FR-ATT-002, BR-006 | Given: Form II A roll has 22 F and 18 M. When: Asha marks 20 F present, 1 F sick, 1 F truant, and 18 M present, then saves. | Totals show F 22 = 20 present + 1 truant + 1 sick + 0 permitted and M 18 = 18 present, derived from the marks. A student with no mark cannot be skipped and no way exists to save a total that differs from the roll, and a direct write with mismatching counts is rejected. | SQL | T3 | R1 |
+| AT-004 (source test) | FR-ATT-009 | Given: A Form II A record is `Submitted`, not yet approved. When: `head_teacher` opens attendance reports for the day. | Head sees "1 stream pending" without figures. `deputy_head` sees the figures. After approval Head sees the figures. | SQL + E2E | T4 | R1 |
+| AT-005 (source test) | FR-LES-007, FR-LES-009, BR-007 | Given: School mode is `academic_office`. Juma is `subject_teacher` only. When: He tries to create a lesson record. | The create action is not available and a direct write is rejected. He can still open "My information". With mode `both` the same action succeeds for his own periods only. | SQL + E2E | T7 | R1 |
+| AT-006 (source test) | FR-RPT-001, FR-LES-006 | Given: Period 3 of Form II A ended at 10:20. No lesson record exists. When: The evening report runs. | The period appears under "Not entered" (Haijajazwa) for Juma, not under "Not taught". | E2E + Job | none yet | R1 |
+| AT-007 | FR-USR-002, FR-USR-003, BR-002 | Given: A user has job title "Headmaster" and no role. When: They open admin screens. | Access is denied. Assigning `school_admin` grants access, removing it revokes access on the next request. | E2E | T12 partial | R1 |
+| AT-008 | FR-USR-003, BR-003 | Given: One membership holds `class_teacher` for Form II A and `assistant_discipline`. When: They open their menu. | Both sets of screens show. Their own submitted attendance is not reviewable by them (AT-024). | E2E | T4 partial | R1 |
+| AT-009 | FR-USR-007, BR-008 | Given: A school has one `school_admin`. When: Someone tries to remove that role or suspend that account. | The action is refused with a message. | SQL | T12.12 | R1 |
+| AT-010 | FR-USR-009, BR-039 | Given: A teacher leaves the school mid-term. When: `school_admin` deactivates the membership. | Sign-in is blocked, roles end, and historic lesson records still show the teacher's name. | SQL + E2E | T15.13, T15.14 | R1 |
+
+### Accounts and authentication
+
+| ID | Covers | Steps | Expected | Level | Suite evidence today | Rel |
+|----|--------|-------|----------|-------|----------------------|-----|
+| AT-011 | FR-AUT-001, FR-AUT-004, BR-037 | Given: A new account has a temporary password. When: The user signs in with phone or email and the temporary password. | They must set a new password that meets the policy before any other screen. | SQL + E2E | T12.1 to T12.5 | R1 |
+| AT-012 | FR-AUT-002, BR-038 | Given: A user has forgotten the password and has a registered phone. When: They request a reset. | A one-time code arrives. A correct code allows a new password once. An expired or reused code fails. | E2E | real identity provider only | R1 |
+| AT-013 | FR-AUT-003 | Given: A user is signed in. When: `school_admin` suspends the account. | Within 5 minutes the session is refused, and sign-in fails. Reactivation restores access. | E2E | real identity provider only | R1 |
+| AT-014 | FR-AUT-005 | Given: `school_admin` has no second factor enrolled. When: They sign in. | They must enrol an authenticator app before proceeding. | SQL + E2E | T12.7, T12.8 | R1 |
+| AT-015 | FR-AUT-008, FR-SCH-001 | Given: Public sign-up is disabled. When: Anyone calls the sign-up endpoint. | The call is rejected. `platform_admin` can create School A and invite its first `school_admin`. | SQL + E2E | T12.14 to T12.16 | R1 |
+| AT-016 | FR-SCH-002 | Given: `school_admin` saves the profile. When: Timezone is not set. | The default Africa/Dar_es_Salaam applies and "today" for the school uses it. | SQL | T15.8 | R1 |
+
+### Structure
+
+| ID | Covers | Steps | Expected | Level | Suite evidence today | Rel |
+|----|--------|-------|----------|-------|----------------------|-----|
+| AT-017 | FR-ORG-001, FR-ORG-002 | Given: No term is current. When: `school_admin` creates Year 2027 with Term 1 (from 5 Jan) and Term 2. | Exactly one term is current by date. Overlapping term dates are refused. | SQL + E2E | T15.6, T15.7 | R1 |
+| AT-018 | FR-ORG-003, FR-ORG-004 | Given: A subject Physics for Form II. When: `chief_academic` imports topics from CSV. | Topics and subtopics are stored in order. Invalid rows are reported with line numbers, valid rows load. | E2E | none | R1 |
+| AT-019 | FR-ORG-005 | Given: Juma teaches Form II A period 3 on Monday. When: Someone adds Juma to Form II B period 3 on Monday. | The clash is shown and the save is refused. | SQL | T15.4, T15.5 | R1 |
+| AT-020 | FR-ORG-006, FR-ORG-007 | Given: A duty roster and a holiday on 26 April. When: The holiday date arrives. | No attendance or lessons are expected. Evening report lists nothing as "Not entered" for that day. | E2E + Job | none | R1 |
+| AT-021 | FR-STU-001, FR-STU-002, BR-017 | Given: Student S1 is enrolled in Form I A in 2026. When: The next year they are enrolled in Form II A. | Both enrolments are kept. The enrolled figure for a 2026 date uses Form I A. A second active enrolment is refused. | SQL | T15.1 to T15.3 | R1 |
+| AT-022 | FR-STU-005, BR-012 | Given: Juma is `subject_teacher` for Form II A. When: He requests the absentee list of Form II A. | Denied. Names are visible only to roles listed in the matrix. | SQL + E2E | T3 partial | R1 |
+
+### Attendance
+
+| ID | Covers | Steps | Expected | Level | Suite evidence today | Rel |
+|----|--------|-------|----------|-------|----------------------|-----|
+| AT-023 | FR-ATT-001, FR-ATT-012 | Given: A school day, Form II A. When: Asha opens the form. | All 40 students default to present. Each can be set to truant, permitted or sick. On a holiday the form is not offered. | E2E | T3 partial | R1 |
+| AT-024 | FR-ATT-003, BR-004, BR-005 | Given: Asha is also `assistant_discipline`. She submits Form II A. When: She opens the review queue. | Her own record is not reviewable by her. Senior discipline can approve. The reviewer has no edit control for figures. | SQL | T4 | R1 |
+| AT-025 | FR-ATT-003, BR-005 | Given: A `Submitted` record. When: The reviewer returns it with reason of 5 characters. | Refused. With 10 or more characters it becomes `Returned` and Asha is notified. | SQL | T4 | R1 |
+| AT-026 | FR-ATT-004, FR-STF-005, BR-028 | Given: `senior_discipline` did not record any staff attendance for today. The record was submitted 4 school hours ago, unreviewed. When: `assistant_discipline` opens the queue. | The item is eligible by timeout. Approval stores "level 2, timeout". No step needed the senior's data. | SQL | T6 | R1 |
+| AT-027 | FR-USR-006, FR-ATT-004 | Given: `senior_discipline` delegated to `assistant_discipline` for Monday. When: An attendance record is submitted on Monday 07:50. | `assistant_discipline` can review at once. On Tuesday the delegation no longer applies. | SQL | T6 | R1 |
+| AT-028 | FR-ATT-004, BR-029 | Given: Two fallback reviewers open the same item. When: Both press approve. | One succeeds. The other sees "already reviewed". | SQL | T4 | R1 |
+| AT-029 | FR-ATT-004, BR-030 | Given: No level 1 to 3 reviewer acts within 2 school days. When: `head_teacher` approves. | A comment is required, the approval is flagged "override" and appears in the audit log. | SQL | T6 | R1 |
+| AT-030 | FR-ATT-005, BR-033 | Given: 5 school days of approved records for Form II A. When: A weekly report is produced. | It shows student-days and average attendance per sex, and states "5 school days". | E2E | none | R1 |
+| AT-031 | FR-ATT-006 | Given: Form II A has 3 truants. When: `senior_discipline` opens absentees. | Names and statuses are listed. Reasons are categories. No field accepts a diagnosis. | E2E | T3 partial | R1 |
+| AT-032 | FR-ATT-008 | Given: Three of twelve streams have not submitted by 09:30. When: `senior_discipline` opens the dashboard. | Exactly those three streams are listed as not submitted. | E2E | none | R1 |
+| AT-033 | FR-ATT-010, BR-009 | Given: Form II A record is `Approved`. When: Asha requests a correction with reason. | A revision is created. Reports keep the approved figures with a "revision pending" badge until it is approved. | SQL | T5 | R1 |
+| AT-034 | FR-ATT-013, BR-014 | Given: No record exists for Form II C today after the cut-off. When: A daily school report is generated. | Form II C shows "Not entered", not zero absent. | E2E | none | R1 |
+
+### Staff attendance
+
+| ID | Covers | Steps | Expected | Level | Suite evidence today | Rel |
+|----|--------|-------|----------|-------|----------------------|-----|
+| AT-035 | FR-STF-001, FR-STF-004 | Given: A school of 40 active staff, 25 with `subject_teacher` and 15 without any role. When: `senior_discipline` opens staff attendance. | All 40 are listed. | SQL + E2E | T10 | R1 |
+| AT-036 | FR-STF-002 | Given: `senior_discipline` opens staff attendance. When: They try to mark themselves. | The action is refused. Another discipline master or `deputy_head` can record it. | SQL | T10.2 | R1 |
+
+### Lessons
+
+| ID | Covers | Steps | Expected | Level | Suite evidence today | Rel |
+|----|--------|-------|----------|-------|----------------------|-----|
+| AT-037 | FR-LES-001, FR-LES-002 | Given: Juma has 3 periods today. When: He opens "Today". | Exactly his 3 periods show. Each can be saved as taught (topic from syllabus) or not taught (category and note). | SQL + E2E | T7 | R1 |
+| AT-038 | FR-LES-003, BR-015 | Given: A taught period has no exercise. When: Juma submits. | Submission succeeds and the compliance report lists the missing exercise. | E2E | T7 partial | R1 |
+| AT-039 | FR-LES-004 | Given: A plan exists for Physics Form II this term. When: Juma records a lesson. | He can link the plan. Without one the record shows "No plan". | SQL + E2E | T7 partial | R1 |
+| AT-040 | FR-LES-005, BR-004 | Given: Assistant academic keys a record for Juma. When: `chief_academic` reviews. | Approve and return work, no edit of content. If the Chief entered and taught it, `deputy_head` is the reviewer, not the Chief. | SQL | T7 | R1 |
+| AT-041 | FR-LES-006, BR-013, BR-014 | Given: Six timetable periods in different states. When: The status view is opened. | Each shows its own label from [state-machines.md section 6](../02-requirements/state-machines.md#6-what-the-user-sees-for-a-timetable-period-display-semantics) and no two states share a label or colour. | E2E | none | R1 |
+| AT-042 | FR-LES-008, BR-009 | Given: An approved taught record. When: Juma edits the topic. | A revision is created and the approved version stays in reports until the revision is approved. | SQL | T7 | R1 |
+| AT-043 | FR-LES-012, BR-034 | Given: A subject has 20 subtopics, 8 with an approved taught record. When: Topic coverage is run. | It shows 40 percent with the list of untaught subtopics. | E2E | none | R1 |
+
+### Documents
+
+| ID | Covers | Steps | Expected | Level | Suite evidence today | Rel |
+|----|--------|-------|----------|-------|----------------------|-----|
+| AT-044 | FR-DOC-001, FR-DOC-004 | Given: Juma uploads a 4 MB PDF. When: A colleague without a role for it tries the file link. | The author and reviewers see it. Others receive 403. A 12 MB file or an executable is refused. | SQL + E2E | T9 | R1 |
+| AT-045 | FR-DOC-002, FR-DOC-003 | Given: A submitted plan. When: `chief_academic` returns it with reason, then Juma resubmits and it is approved. | States follow `Draft`, `Submitted`, `Returned`, `Submitted`, `Approved`. A paper-only flag is set only by `chief_academic`. | SQL | T9 | R1 |
+
+### Missed lessons
+
+| ID | Covers | Steps | Expected | Level | Suite evidence today | Rel |
+|----|--------|-------|----------|-------|----------------------|-----|
+| AT-046 | FR-FUP-001 | Given: A lesson record is approved as not taught. When: The approval happens. | One follow-up case exists in `Recorded`. A second approval event for the same period creates no duplicate. | SQL | T8 | R1 |
+| AT-047 | FR-FUP-002, FR-FUP-003, BR-021 | Given: A case is `Recorded`. When: `assistant_academic` records a verbal explanation and a promise for next Friday 14:00. | The case becomes `Promised`. A promise in the past is refused. | SQL | T8 | R1 |
+| AT-048 | FR-FUP-007, BR-021 | Given: The promised time has passed with no report. When: The clock passes it. | The case shows red "Overdue" on dashboards and in the evening report. The stored state is still `Promised`. | SQL + E2E | T8 | R1 |
+| AT-049 | FR-FUP-004, FR-FUP-005, BR-020 | Given: Juma reports a make-up lesson. When: `assistant_academic` confirms. | Allowed because Juma's report exists. The case becomes `Compensated`. Without Juma's report the same confirmation by `assistant_academic` is refused. | SQL | T8, T17 | R1 |
+| AT-050 | FR-FUP-005, BR-020 | Given: Juma has no working account. When: `chief_academic` confirms with a reason. | Allowed and flagged "confirmed without teacher report". | SQL | T17 | R1 |
+| AT-051 | FR-FUP-010, BR-023 | Given: A case is `Compensated`. When: The original day is viewed. | The period still reads "Not taught" with a "compensated on 12 Mar" badge. The teacher's report shows both "taught on schedule" and "delivered including make-up". | SQL + E2E | T8 | R1 |
+| AT-052 | FR-FUP-006, BR-026 | Given: A case is `Compensated`. When: `head_teacher` adds a comment and closes it. | State is `Closed`. Further edits are refused. Head cannot close an `Overdue` case that has no make-up. | SQL | T8 | R1 |
+
+### Reports, audit, notifications, privacy
+
+| ID | Covers | Steps | Expected | Level | Suite evidence today | Rel |
+|----|--------|-------|----------|-------|----------------------|-----|
+| AT-053 | FR-RPT-001 | Given: Report time is 16:30. When: The time passes. | Listed users receive it in the app. It groups items by teacher under Not entered, Draft, Returned, Pending long, Not taught (open), Overdue. | Job + E2E | none | R1 |
+| AT-054 | FR-RPT-002, FR-RPT-003, FR-RPT-004, FR-RPT-007, BR-032 | Given: Approved, pending and returned records exist. When: Any report is generated. | Only approved data is in totals. Pending and returned counts appear in a separate labelled line. | E2E | none | R1 |
+| AT-055 | FR-RPT-006, BR-018 | Given: A test school has data 4 academic years old. When: The retention job runs. | Detail older than the window is archived and names removed from attendance detail. Aggregates remain. | SQL | T16 | R1 |
+| AT-056 | FR-AUD-001, NFR-PRI-006 | Given: A role is changed and an attendance record is approved by fallback. When: The audit log is read. | Both events appear with actor, time, type and IDs. No student name or free text appears. | SQL | T13 | R1 |
+| AT-057 | FR-NTF-001 | Given: A record is returned. When: The author opens the app. | A notification shows with the reason link. | SQL + E2E | T11.9 | R1 |
+| AT-058 | FR-ANN-001, FR-ANN-002 | Given: Current `duty_teacher` is Juma. When: He posts an announcement to all staff and files the conduct report. | Both save. Next week, when he is off duty, he cannot post. | SQL | T11 | R1 |
+| AT-059 | FR-PRV-001, FR-PRV-002 | Given: A first sign-in. When: The user signs in. | A privacy notice is shown in the chosen language and acceptance is recorded. No field for diagnosis exists anywhere. | E2E | none | R1 |
+
+## 3. New functional tests AT-060 to AT-086
+
+| ID | Covers | Steps | Expected | Level | Suite evidence today | Rel |
+|----|--------|-------|----------|-------|----------------------|-----|
+| AT-060 | FR-STU-003 | Given: A CSV of 120 students with 3 duplicate admission numbers and 2 rows with a missing name. When: `school_admin` uploads it. | A preview lists 115 valid rows and 5 errors with line numbers. Confirming loads the valid rows only. A second upload of the same file creates no duplicates. | E2E | none yet | R1 |
+| AT-061 | FR-ATT-011, OQ-025 | Given: `backdate_days` is 3 and Tuesday is a school day. When: Asha enters Form II A for Friday of last week, and then for yesterday. | Yesterday is accepted. The older date is refused with a message that `deputy_head` approval is needed. (The approval path is open, OQ-025. Until decided the test expects the refusal.) | SQL + E2E | partial in draft suite | R1 |
+| AT-062 | FR-STF-003 | Given: A staff attendance day submitted by `senior_discipline`. When: `deputy_head` reviews, and then `head_teacher` tries first in a second case. | `deputy_head` approves. `head_teacher` must wait (fallback level), and reads approved rows only. | SQL | partial in draft suite | R1 |
+| AT-063 | FR-LES-010 | Given: `backdate_days` is 3. When: Juma records a lesson for a period of 2 school days ago. | The record is accepted and marked late. Older than the limit is refused. | SQL + E2E | partial in draft suite | R1 |
+| AT-064 | FR-DOC-005 | Given: Physics Form II has 20 taught lessons this term, 6 of them without an approved plan, and Chemistry has no approved scheme of work. When: `chief_academic` opens the compliance view. | 6 lessons are listed under no approved plan and Chemistry under no scheme of work. Counts match the database. | E2E | none yet | R1 |
+| AT-065 | FR-FUP-008 | Given: A case is `Promised` and the date falls on a public holiday. When: `chief_academic` waives the make-up with a reason, and `deputy_head` acknowledges. | The case is waived with both names in history. A waive without a reason, or without `deputy_head` acknowledgement, is refused. | SQL | partial in draft suite | R1 |
+| AT-066 | FR-FUP-009 | Given: The reschedule limit is 2. When: A third reschedule is requested. | It needs `deputy_head` approval. All earlier promises stay in history. | SQL | partial in draft suite | R1 |
+| AT-067 | FR-RPT-008 | Given: Any report is generated. When: The header is read. | It states date range, generated time, data cut-off and filters. The same parameters give the same figures when run again with the same cut-off. | E2E | none yet | R1 |
+| AT-068 | FR-AUD-002 | Given: The audit log holds role changes and overrides. When: `school_admin` searches by date, actor and event type. | Matching rows only. A `class_teacher` sees no audit screen. | E2E | none yet | R1 |
+| AT-069 | FR-ORG-008, FR-STU-004 | Given: Term 2 ends and a new year starts. When: `school_admin` runs rollover and promotion with one repeater and one transfer-out. | The timetable copy is a draft. Students move to the next form, the repeater stays, the transfer-out is closed. No history is deleted. | E2E | none yet | R2 |
+| AT-070 | FR-USR-005 | Given: A person is a member of School A and School B. When: They switch school. | Every screen shows only the chosen school. Roles are independent. A token from one school cannot read the other (see AT-001). | SQL + E2E | partial in draft suite | R2 |
+| AT-071 | FR-AUT-006, FR-AUT-007 | Given: `head_teacher` has no second factor. A user fails sign-in 6 times in 15 minutes. When: Each signs in. | The head must enrol a second factor. The sixth failure is delayed. The device list shows and revokes sessions. | E2E | none yet | R2 |
+| AT-072 | FR-SCH-004, FR-SCH-005, FR-SCH-006 | Given: A school asks to leave. `platform_admin` needs to help with a fault. When: The school exports, then `school_admin` grants a read-only support grant, then the school status is set to suspended. | The export has all data in CSV and PDF. The grant is time-boxed, read-only and logged. The suspended school cannot sign in. `platform_admin` has no content access without a grant. | SQL + E2E | partial in draft suite | R2 |
+| AT-073 | FR-PRV-003, FR-PRV-004 | Given: A student record is the subject of a deletion request. A user exports names. When: The operator runs the documented procedure. The export is downloaded. | The student is pseudonymised across all tables, an audit entry lists tables touched. The export file is watermarked with user and date and the export is logged. | Job + Manual | none yet | R2 |
+| AT-074 | FR-DOC-007 | Given: A file named .pdf that is really an executable. When: Juma uploads it. | The magic-byte check refuses it. A valid PDF passes. | E2E | none yet | R2 |
+| AT-075 | FR-RPT-005 | Given: A weekly report with 6 layouts. When: The user downloads a PDF and merges three reports. | Fonts render Kiswahili and English characters. The merged PDF has the three reports in order and page numbers. Size is below the limit in the performance plan. | E2E | none yet | R2 |
+| AT-076 | FR-NTF-002 | Given: A device token is registered and a record is returned. When: The return is saved. | A push arrives with generic text, no name, no reason. Tapping it opens the item. | E2E + Manual | none yet | R2 |
+| AT-077 | FR-NTF-003, NFR-COS-002 | Given: SMS is on for a school with a monthly cap of 10. When: 11 critical events occur. | 10 SMS are sent, the 11th is blocked and shown as capped. SMS text carries no personal data. Default for a new school is off. | Job + E2E | none yet | R2 |
+| AT-078 | FR-SYN-001, FR-SYN-002, NFR-OFF-001, NFR-OFF-002 | Given: The phone is offline. When: Asha saves a draft, restarts the phone, goes online. The first submit response is lost and the app retries. | The draft survives the restart. Exactly one submitted record exists. The retry returns the same result. | SQL + E2E | partial in draft suite | R2 |
+| AT-079 | FR-SYN-003 | Given: A record for Form II A was submitted by another user while Asha was offline. When: Asha syncs her draft. | The conflict screen says it was already submitted by someone else, with discard or request revision. Nothing merges silently. | SQL + E2E | partial in draft suite | R2 |
+| AT-080 | FR-SYN-004, NFR-OFF-003 | Given: Reference data was cached 20 days ago. When: The user opens the app offline, then signs out. | The cache age is shown. The cache of entries older than the purge window is removed. Sign-out wipes the cache. | E2E + Manual | none yet | R2 |
+| AT-081 | FR-BOK-001, FR-BOK-002 | Given: Form II has 90 students, target 1 book per student, Physics has 70 usable and 5 damaged. When: The ratio report is opened, then the target changes to 3 students per book. | Required = ceil(90 / 1) = 90, shortfall = max(0, 90 - 70) = 20. With 3: required = 30, shortfall = 0. Damaged books are excluded. | Unit | none yet | R3 |
+| AT-082 | FR-ORG-009, FR-LES-011 | Given: Juma is absent Monday period 3. When: `assistant_academic` proposes cover by Sara and `chief_academic` accepts. Sara records the lesson. | The base timetable is unchanged. The record shows Juma as timetabled and Sara as teacher. (Storage for covers is OQ-028.) | E2E | none yet | R2 |
+| AT-083 | FR-ATT-007 | Given: A student was truant 3 days. When: `senior_discipline` records contact made, outcome and next action date. | The entry saves. No field accepts health detail. | E2E | none yet | R2 |
+| AT-084 | FR-USR-008 | Given: A staff CSV of 30 rows with 2 invalid phone numbers. When: `school_admin` uploads it. | Preview with errors. Valid rows create accounts with temporary passwords. | E2E | none yet | R2 |
+| AT-085 | FR-ANN-003 | Given: An announcement with an expiry of tomorrow. When: Tomorrow passes. | It disappears from lists. The author sees the read count. | E2E | none yet | R3 |
+| AT-086 | FR-DOC-006 | Given: A structured lesson plan form exists. When: Juma fills and submits it. | It becomes a document version and follows the same review. | E2E | none yet | R3 |
+
+## 4. Quality attribute tests AT-101 to AT-120
+
+| ID | Covers | Steps | Expected | Level | Suite evidence today | Rel |
+|----|--------|-------|----------|-------|----------------------|-----|
+| AT-101 | NFR-SEC-001 | Given: The public host. When: An automated TLS scan runs. | Grade A or better, HSTS present, TLS 1.2 or higher only. | Measured | none yet | R1 |
+| AT-102 | NFR-SEC-003 | Given: The migrations are applied. When: The SQL lint runs. | No definer function without a fixed empty search path, none executable by `public` or `anon`, none with a user ID argument. | SQL | partial in draft suite | R1 |
+| AT-103 | NFR-SEC-004 | Given: The build output. When: A secret scanner runs on the repository and the bundle. | No service key found. The bundle holds only the public anon key. | Measured | none yet | R1 |
+| AT-104 | NFR-SEC-005, NFR-SEC-006 | Given: A new account. When: A 9 character password, a common password and a valid 10 character password are tried. Then 6 failed sign-ins in 15 minutes. | First two refused, third accepted. The sixth failure is delayed. | E2E | none yet | R1 |
+| AT-105 | NFR-SEC-007 | Given: A stored plan file. When: A signed link is used at minute 9 and at minute 11, and the path is requested without a link. | Works at minute 9, fails at minute 11, 403 without a link. | E2E | none yet | R1 |
+| AT-106 | NFR-SEC-010 | Given: A web session idle for 12 hours. A suspended user. When: The next requests are made. | The idle session is refused. The suspended user is refused within 5 minutes. | E2E | none yet | R2 |
+| AT-107 | NFR-PER-001, NFR-PER-002 | Given: A mid-range Android phone on the throttled profile (400 kbit/s, 400 ms). When: The sign-in page loads 5 times cold and 5 times warm. | Median cold 8 s or less, warm 3 s or less. Bundle sizes within budget. | Measured | none yet | R1 |
+| AT-108 | NFR-PER-003, NFR-PER-005 | Given: Form of 60 students on the 2 GB RAM, 360 px test device. When: The attendance form opens and submits. | Open in 2 s or less, submit in 3 s or less, no layout overflow. | Measured | none yet | R1 |
+| AT-109 | NFR-PER-004 | Given: A seeded school of 1,500 students for a term. When: The term attendance report runs. | Returns in 5 s or less. | Measured | none yet | R1 |
+| AT-110 | NFR-SCL-001, NFR-SCL-002 | Given: 20 schools seeded, 80 concurrent class teachers per school. When: All submit attendance within 30 minutes. Then the load doubles. | No failed submits, no pooler exhaustion, p95 within target, zero cross-tenant reads. | Measured | none yet | R2 |
+| AT-111 | NFR-AVA-002, NFR-AVA-003 | Given: A daily backup and a weekly logical dump exist. When: A restore to a fresh project is done. | Data and files restored, RPO 24 hours or less, RTO within 1 school day, written drill report. | Drill | none yet | R1 |
+| AT-112 | NFR-OPS-002 | Given: A release is deployed. When: A rollback is performed. | Previous front end serves within 15 minutes. Database stays compatible. | Drill | none yet | R2 |
+| AT-113 | NFR-MNT-001, NFR-MNT-002 | Given: An empty database. When: All migrations are applied, twice in two separate databases. | No error. Same structure. No migration redefines an earlier object. | SQL | partial in draft suite | R1 |
+| AT-114 | NFR-USE-001 | Given: The string files. When: The coverage check runs. | Every key has English and Kiswahili text. Every enumerated value has both labels. | Unit | none yet | R1 |
+| AT-115 | NFR-USE-003 | Given: Five trained teachers. When: Each submits a stream and records a lesson. | Median 2 minutes or less and 1 minute or less. | Manual | none yet | R1 |
+| AT-116 | NFR-USE-004 | Given: The ten main screens. When: An accessibility check runs. | Targets 44 px or larger, contrast 4.5 to 1 or better, labels for inputs, focus order logical. | Manual + Measured | none yet | R1 |
+| AT-117 | NFR-PRI-005 | Given: Synthetic old data. When: The retention job runs twice. | Same result both times. Job log shows counts only. | SQL | partial in draft suite | R1 |
+| AT-118 | NFR-PRI-006 | Given: Marker strings in names and reasons. When: Workflows run, then logs, audit and monitoring payloads are searched. | No marker found. | SQL + Measured | partial in draft suite | R1 |
+| AT-119 | NFR-SEC-009 | Given: The release candidate. When: An external party runs the penetration test. | Report on file, no open high finding. | Manual | none yet | R2 |
+| AT-120 | NFR-AVA-001, NFR-OPS-001 | Given: The production external probe and the error monitor. When: A month passes. A test error with a marker is raised. | Availability on school days 06:00 to 18:00 is measured against 99.5 percent. The error payload has no personal data. | Measured | none yet | R2 |
+
+The suite evidence for the new tests is a judgment: rows with a SQL part say "partial in draft suite" because the related checks exist (for example T10 and T8) but the exact scenario, for example a limit or a function that the draft does not yet have, may not. Tests with no SQL part say "none yet".
+
+## 5. Coverage of requirements
+
+### 5.1 Must functional requirements
+
+Every requirement with priority Must in [functional.md](../02-requirements/functional.md) is listed with its tests. The check is automatic: **75 of 75** Must requirements have at least one test (NFR-MNT-003).
+
+| Requirement | Tests |
+|-------------|-------|
+| FR-AUT-001 | AT-011 |
+| FR-AUT-002 | AT-012 |
+| FR-AUT-003 | AT-013 |
+| FR-AUT-004 | AT-011 |
+| FR-AUT-005 | AT-014 |
+| FR-AUT-008 | AT-015 |
+| FR-SCH-001 | AT-015 |
+| FR-SCH-002 | AT-016 |
+| FR-SCH-003 | AT-001 |
+| FR-USR-001 | AT-011, AT-015 |
+| FR-USR-002 | AT-007 |
+| FR-USR-003 | AT-007, AT-008 |
+| FR-USR-004 | AT-002 |
+| FR-USR-006 | AT-027 |
+| FR-USR-007 | AT-009 |
+| FR-USR-009 | AT-010 |
+| FR-ORG-001 | AT-017 |
+| FR-ORG-002 | AT-017 |
+| FR-ORG-003 | AT-018 |
+| FR-ORG-004 | AT-018 |
+| FR-ORG-005 | AT-019 |
+| FR-ORG-006 | AT-020 |
+| FR-ORG-007 | AT-020 |
+| FR-STU-001 | AT-021 |
+| FR-STU-002 | AT-021 |
+| FR-STU-005 | AT-022 |
+| FR-ATT-001 | AT-023 |
+| FR-ATT-002 | AT-003 |
+| FR-ATT-003 | AT-024, AT-025 |
+| FR-ATT-004 | AT-026, AT-027, AT-028, AT-029 |
+| FR-ATT-005 | AT-030 |
+| FR-ATT-006 | AT-031 |
+| FR-ATT-008 | AT-032 |
+| FR-ATT-009 | AT-004 |
+| FR-ATT-010 | AT-033 |
+| FR-ATT-012 | AT-023 |
+| FR-ATT-013 | AT-034 |
+| FR-STF-001 | AT-035 |
+| FR-STF-002 | AT-036 |
+| FR-STF-004 | AT-035 |
+| FR-STF-005 | AT-026 |
+| FR-LES-001 | AT-037 |
+| FR-LES-002 | AT-037 |
+| FR-LES-003 | AT-038 |
+| FR-LES-004 | AT-039 |
+| FR-LES-005 | AT-040 |
+| FR-LES-006 | AT-006, AT-041 |
+| FR-LES-007 | AT-005 |
+| FR-LES-008 | AT-042 |
+| FR-LES-009 | AT-005 |
+| FR-LES-012 | AT-043 |
+| FR-DOC-001 | AT-044 |
+| FR-DOC-002 | AT-045 |
+| FR-DOC-003 | AT-045 |
+| FR-DOC-004 | AT-044 |
+| FR-FUP-001 | AT-046 |
+| FR-FUP-002 | AT-047 |
+| FR-FUP-003 | AT-047 |
+| FR-FUP-004 | AT-049 |
+| FR-FUP-005 | AT-049, AT-050 |
+| FR-FUP-006 | AT-052 |
+| FR-FUP-007 | AT-048 |
+| FR-FUP-010 | AT-051 |
+| FR-ANN-001 | AT-058 |
+| FR-ANN-002 | AT-058 |
+| FR-RPT-001 | AT-006, AT-053 |
+| FR-RPT-002 | AT-030, AT-054 |
+| FR-RPT-003 | AT-054 |
+| FR-RPT-004 | AT-054 |
+| FR-RPT-006 | AT-055 |
+| FR-RPT-007 | AT-054 |
+| FR-AUD-001 | AT-056 |
+| FR-NTF-001 | AT-057 |
+| FR-PRV-001 | AT-059 |
+| FR-PRV-002 | AT-031, AT-059 |
+
+### 5.2 Should and Could functional requirements
+
+| Requirement | Pri | Rel | Tests |
+|-------------|-----|-----|-------|
+| FR-AUT-006 | S | R2 | AT-071 |
+| FR-AUT-007 | S | R2 | AT-071 |
+| FR-SCH-004 | S | R2 | AT-072 |
+| FR-SCH-005 | S | R2 | AT-072 |
+| FR-SCH-006 | S | R2 | AT-072 |
+| FR-USR-005 | S | R2 | AT-070 |
+| FR-USR-008 | C | R2 | AT-084 |
+| FR-ORG-008 | S | R2 | AT-069 |
+| FR-ORG-009 | S | R2 | AT-082 |
+| FR-STU-003 | S | R1 | AT-060 |
+| FR-STU-004 | S | R2 | AT-069 |
+| FR-ATT-007 | S | R2 | AT-083 |
+| FR-ATT-011 | S | R1 | AT-061 |
+| FR-STF-003 | S | R1 | AT-062 |
+| FR-LES-010 | S | R1 | AT-063 |
+| FR-LES-011 | S | R2 | AT-082 |
+| FR-DOC-005 | S | R1 | AT-064 |
+| FR-DOC-006 | C | R3 | AT-086 |
+| FR-DOC-007 | S | R2 | AT-074 |
+| FR-FUP-008 | S | R1 | AT-065 |
+| FR-FUP-009 | S | R1 | AT-066 |
+| FR-ANN-003 | C | R3 | AT-085 |
+| FR-RPT-005 | S | R2 | AT-075 |
+| FR-RPT-008 | S | R1 | AT-067 |
+| FR-AUD-002 | S | R1 | AT-068 |
+| FR-NTF-002 | S | R2 | AT-076 |
+| FR-NTF-003 | C | R2 | AT-077 |
+| FR-SYN-001 | S | R2 | AT-078 |
+| FR-SYN-002 | S | R2 | AT-078 |
+| FR-SYN-003 | S | R2 | AT-079 |
+| FR-SYN-004 | S | R2 | AT-080 |
+| FR-BOK-001 | S | R3 | AT-081 |
+| FR-BOK-002 | S | R3 | AT-081 |
+| FR-PRV-003 | S | R2 | AT-073 |
+| FR-PRV-004 | S | R2 | AT-073 |
+
+Should and Could requirements without a test: none.
+
+### 5.3 Non-functional requirements
+
+Requirements without an automated or repeatable test are reviewed by a document or decision check, named in the last column.
+
+| Requirement | Pri | Rel | Tests | Otherwise checked by |
+|-------------|-----|-----|-------|---------------------|
+| NFR-SEC-001 | M | R1 | AT-101 | - |
+| NFR-SEC-002 | M | R1 | AT-001, AT-002 | - |
+| NFR-SEC-003 | M | R1 | AT-102 | - |
+| NFR-SEC-004 | M | R1 | AT-103 | - |
+| NFR-SEC-005 | M | R1 | AT-104 | - |
+| NFR-SEC-006 | M | R1 | AT-104 | - |
+| NFR-SEC-007 | M | R1 | AT-105 | - |
+| NFR-SEC-008 | S | R2 | - | CI dependency report |
+| NFR-SEC-009 | M | R2 | AT-119 | - |
+| NFR-SEC-010 | S | R2 | AT-106 | - |
+| NFR-PRI-001 | M | R1 | - | Certificate on file ([legal-checklist.md](../06-delivery/legal-checklist.md) L-03) |
+| NFR-PRI-002 | M | R1 | - | Field register review |
+| NFR-PRI-003 | M | R1 | - | ADR-0006 and lawyer note (L-07) |
+| NFR-PRI-004 | M | R1 | - | Signed agreement (L-06) |
+| NFR-PRI-005 | M | R1 | AT-117 | - |
+| NFR-PRI-006 | M | R1 | AT-056, AT-118 | - |
+| NFR-PRI-007 | M | R2 | - | Incident rehearsal ([monitoring-and-incidents.md](../08-operations/monitoring-and-incidents.md)) |
+| NFR-PRI-008 | M | R1 | - | Reviewed notice text (L-09) |
+| NFR-PER-001 | M | R1 | AT-107 | - |
+| NFR-PER-002 | M | R1 | AT-107 | - |
+| NFR-PER-003 | M | R1 | AT-108 | - |
+| NFR-PER-004 | S | R1 | AT-109 | - |
+| NFR-PER-005 | M | R1 | AT-108 | - |
+| NFR-AVA-001 | S | R2 | AT-120 | - |
+| NFR-AVA-002 | M | R1 | AT-111 | - |
+| NFR-AVA-003 | M | R1 | AT-111 | - |
+| NFR-AVA-004 | S | R2 | - | Runbook rule |
+| NFR-AVA-005 | M | R1 | - | Plan screenshot in the pilot preconditions |
+| NFR-USE-001 | M | R1 | AT-114 | - |
+| NFR-USE-002 | M | R2 | - | Device matrix in the [performance test plan](performance-test-plan.md) |
+| NFR-USE-003 | M | R1 | AT-115 | - |
+| NFR-USE-004 | S | R1 | AT-116 | - |
+| NFR-USE-005 | S | R1 | - | Unit tests of format helpers |
+| NFR-USE-006 | S | R1 | - | Copy review |
+| NFR-OFF-001 | S | R2 | AT-078 | - |
+| NFR-OFF-002 | S | R2 | AT-078 | - |
+| NFR-OFF-003 | S | R2 | AT-080 | - |
+| NFR-OPS-001 | S | R1 | AT-120 | - |
+| NFR-OPS-002 | S | R2 | AT-112 | - |
+| NFR-OPS-003 | S | R1 | - | Runbook exists |
+| NFR-MNT-001 | M | R1 | AT-113 | - |
+| NFR-MNT-002 | M | R1 | AT-113 | - |
+| NFR-MNT-003 | S | R1 | - | This catalogue, section 5.1 (script check) |
+| NFR-COS-001 | S | R1 | - | [cost-model.md](../08-operations/cost-model.md) |
+| NFR-COS-002 | C | R2 | AT-077 | - |
+| NFR-SCL-001 | S | R2 | AT-110 | - |
+| NFR-SCL-002 | S | R2 | AT-110 | - |
+
+Non-functional requirements with neither a test nor a check: none.
+
+## 6. Counts
+
+| Measure | Value |
+|---|---|
+| Tests in the catalogue | 106 (59 baseline, 27 new functional, 20 quality) |
+| Baseline tests whose level is SQL only | 25 |
+| Baseline tests with a SQL part (SQL, or SQL + E2E) | 41 |
+| Baseline tests that need E2E, Job or other work and have no SQL part | 18 |
+
+## 7. Running the catalogue
+
+1. Every pull request runs the SQL level and the Unit level.
+2. Every merge to main runs the E2E and Job levels on staging with seeded synthetic data (School A and School B).
+3. Each release runs Measured, Drill and Manual levels and records the result in the release notes.
+4. Each test has an owner story in [estimates.md](../06-delivery/estimates.md). WP-18 writes the E2E tests, in the order of the slices: attendance tests first.
+5. A test that cannot be automated stays Manual and is listed on the release checklist, not dropped.
+6. A changed requirement changes its test in the same pull request ([development-process.md](../06-delivery/development-process.md) definition of done).
+7. When the build starts, add the test ID to the name of each SQL check so that the mapping in this file becomes machine-checkable.

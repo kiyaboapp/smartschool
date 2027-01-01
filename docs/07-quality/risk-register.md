@@ -1,0 +1,68 @@
+# Risk register
+
+Risks to delivery, quality, legal position and operation. Scoring is **likelihood (1 to 5) times impact (1 to 5)**, with High at 15 or more, Medium 8 to 14, Low under 8. **All scores are judgments of the planning team** without data. Re-score at the end of each slice and at each gate. The register is also an input to [pilot-plan.md](../06-delivery/pilot-plan.md), the [security review](security-review-checklist.md) and the [DPIA](data-protection-checklist-and-dpia.md).
+
+Risks with impact 5 are reviewed at every gate whatever their score, because a low likelihood does not make a child data exposure acceptable.
+
+Scale for likelihood: 1 rare, 2 unlikely, 3 possible, 4 likely, 5 expected. Scale for impact: 1 negligible, 2 minor, 3 moderate (a release slips or a school is annoyed), 4 major (pilot fails or a school is harmed), 5 severe (child data exposed, legal breach, loss of data, project stops).
+
+## 1. Ranked list
+
+| ID | Risk | Area | L | I | Score | Level | Mitigation | Owner | Early warning |
+|----|------|------|---|---|-------|-------|------------|-------|---------------|
+| R-01 | Schedule: one developer cannot deliver R1 in the time expected. The source's 20 weeks is about a third of the bottom-up expectation | Delivery | 5 | 4 | 20 | High | Re-estimate after slice S1. Attendance-first pilot. Second developer decision. Cut by slice, never by tests or security ([estimates.md](../06-delivery/estimates.md)) | Product owner | Velocity factor above 1.3 after S1 |
+| R-02 | Legal gate delay: PDPC registration, cross-border permit or lawyer answer takes longer than the build, so real data cannot be used | Legal | 4 | 5 | 20 | High | Start the legal track in week 1 ([legal-checklist.md](../06-delivery/legal-checklist.md)). Synthetic data and demo school meanwhile. Track lead times as soon as they are known | Product owner | No lawyer engaged by week 4 |
+| R-06 | Low adoption: teachers keep paper, reviewers do not act, data is incomplete | Adoption | 4 | 4 | 16 | High | Attendance-first pilot with paper kept. Reviewer training first. `academic_office` lesson mode. Weekly liaison review. Measures in [pilot-plan.md](../06-delivery/pilot-plan.md) | Product owner | Attendance submitted by cut-off below 70 percent after 2 weeks |
+| R-12 | Key person: all support and knowledge sit with one developer | Organisation | 4 | 4 | 16 | High | Runbook, documented ADRs, second person named for cover before R2, support hours published, school admin handles first line | Product owner | Developer unavailable for more than 3 school days |
+| R-15 | Offline sync (R2) is harder than estimated and causes data conflicts | Technical | 4 | 4 | 16 | High | Limit to drafts of attendance and lessons ([ADR-0009](../decisions/0009-offline-sync.md)), idempotency keys, explicit conflict screens, fault tests, a pilot in R1 that shows whether offline is needed | Lead developer | Offline package exceeds 55 days (its High estimate) |
+| R-04 | Hosting region: no provider region in Africa. The permit route is refused or impractical, forcing a move to in-country hosting | Legal, architecture | 3 | 4 | 12 | Medium | ADR-0006 gate. Region chosen once before production. Exit plan and portability rule ([ADR-0005](../decisions/0005-tech-stack.md)). Price self-hosting in [cost-model.md](../08-operations/cost-model.md) | Product owner | Lawyer says permit needed and unlikely |
+| R-05 | No independent reviewer. Policy and definer mistakes go unreviewed in a one-person team | Quality | 3 | 4 | 12 | Medium | Reviewer about 2 days per release ([development-process.md](../06-delivery/development-process.md)). Self-review checklist. Mutation checks. External penetration test | Product owner | A release ships without a second review |
+| R-09 | Requirements churn from pilot feedback | Scope | 4 | 3 | 12 | Medium | Weekly triage, backlog, change through the product owner, 20 to 30 percent rework allowance | Product owner | Rework share above 30 percent |
+| R-13 | Privacy incident: health detail in free text, student lists shared on messaging apps | Privacy | 3 | 4 | 12 | Medium | No diagnosis field, advisory warning, watermark, training rule, marker tests, DPIA ([data-protection-checklist-and-dpia.md](data-protection-checklist-and-dpia.md)) | Product owner | Any report of a shared list |
+| R-19 | Cost and price: infrastructure and support cost more per school than a school will pay, and no pricing is agreed | Commercial | 3 | 4 | 12 | Medium | [cost-model.md](../08-operations/cost-model.md) with break-even, free pilot term, measure support effort, decide pricing by the end of the pilot | Product owner | Break-even above the price schools accept |
+| R-03 | Cross-school data exposure through a policy, view or definer function mistake | Security | 2 | 5 | 10 | Medium | Database enforced isolation, restrictive floor, composite keys, invoker views, tenant suite on every pull request, mutation checks, independent review and penetration test | Lead developer | Any failing isolation test. Any S1 defect |
+| R-11 | Data loss or failed restore. Provider backup on Pro keeps 7 days and does not include stored files | Operations | 2 | 5 | 10 | Medium | Daily provider backup plus weekly logical dump and file copy under operator control, restore drill each term ([backup-and-restore.md](../08-operations/backup-and-restore.md)) | Lead developer | Drill fails or is skipped |
+| R-07 | Devices and connectivity are worse than assumed (AS-05, AS-13, OQ-010) | Technical | 3 | 3 | 9 | Medium | Survey in stage 0. Budgets recalculated. Offline in R2. Shared staff-room device. Data saver mode | Lead developer | Survey shows median phone below 2 GB RAM or speed under 200 kbit/s |
+| R-08 | Approvers absent, or fallback used to dodge review | Process | 3 | 3 | 9 | Medium | Delegation, timeout, exclusion, vacancy alert, override with comment and audit ([ADR-0003](../decisions/0003-fallback-approver-design.md)). Report fallback use to leadership | Deputy head | More than 20 percent of items approved at level 2 or above |
+| R-17 | The draft schema and suite were validated on a stub, not on real Supabase. Differences show late | Technical | 3 | 3 | 9 | Medium | First CI job on real Supabase in WP-02, expected two edits documented ([04-data README](../04-data/README.md)) | Lead developer | Suite fails on the real stack |
+| R-18 | Two-factor lockout, or leaders without a smartphone (OQ-024) | Security, adoption | 3 | 3 | 9 | Medium | Recovery codes, admin-assisted reset, platform admin recovery path, survey, school-supplied phone or SMS factor in R2 | Head teacher | A leader cannot sign in for more than a day |
+| R-21 | Scope creep into R3 ideas (fees, mobile money, parent SMS) before R1 is stable | Scope | 3 | 3 | 9 | Medium | Roadmap gates, non-goals, new DPIA and lawyer review for any new purpose | Product owner | A request for fees or parent SMS before Gate 2 |
+| R-10 | Provider dependence: Supabase pricing, plan limits or terms change, or the provider is unavailable | Vendor | 2 | 4 | 8 | Medium | Portable Postgres migrations, exit plan, prices re-read each term ([cost-model.md](../08-operations/cost-model.md)), restore drill to a fresh project | Lead developer | Price or limit change notice |
+| R-22 | Restoring or moving a region is impossible after creation, so a wrong early choice is costly | Architecture | 2 | 4 | 8 | Medium | Do not create the production project before ADR-0006 is settled. Staging in the same region as production | Product owner | Production project created early |
+| R-14 | SMS cost abuse or regulatory problem (sender ID, consent) | Cost, legal | 2 | 3 | 6 | Low | SMS off by default, per-school cap, rate limits, TCRA rules read before enabling (OQ-013, L-20) | Product owner | Monthly SMS spend above cap |
+| R-16 | Kiswahili copy is stiff or wrong and lowers trust | Adoption | 3 | 2 | 6 | Low | Owner and two teacher reviewers (OQ-031), glossary, review per slice | Product owner | Users ask for English |
+| R-20 | Google Play account type and testing requirements delay the first Android release | Delivery | 3 | 2 | 6 | Low | Decide account type early, read the current Play Console requirements, plan the closed test in R2 | Lead developer | Store review delay |
+
+## 2. Summary by level
+
+| Level | Count | IDs |
+|-------|-------|-----|
+| High | 5 | R-01, R-02, R-06, R-12, R-15 |
+| Medium | 14 | R-04, R-05, R-09, R-13, R-19, R-03, R-11, R-07, R-08, R-17, R-18, R-21, R-10, R-22 |
+| Low | 3 | R-14, R-16, R-20 |
+
+## 3. Source-review risks carried over
+
+These come from the review of the source SRS ([00-source-review.md](../00-source-review.md)).
+
+| Source issue | Register entry |
+|--------------|----------------|
+| SR-053: 20-week plan, one developer | R-01 |
+| Hosting and law conflict with the multi-country claim | R-02, R-04 |
+| Offline-first without conflict rules | R-15 |
+| Free tiers implied for production | R-10, R-11 (paid plan required, NFR-AVA-005) |
+| Approver deadlock on absence | R-08 |
+| Security through client-side checks | R-03 |
+
+## 4. Review routine
+
+| When | What |
+|------|------|
+| Weekly in the pilot | Owner of each High risk reports status. Early warnings are checked |
+| End of each slice | Re-score, add risks found, close risks that are gone |
+| Each gate | Gate decision lists accepted risks with owner and date |
+| After each incident | Add or update the linked risk ([monitoring-and-incidents.md](../08-operations/monitoring-and-incidents.md)) |
+
+## 5. Accepted risks
+
+None yet. A risk is accepted only by the product owner in writing, with a date and a review date.

@@ -70,14 +70,14 @@ docs/
   03-architecture/             containers, tenancy, auth, offline, security, privacy, cost
   04-data/                     ER diagrams, data dictionary, draft SQL schema, RLS tests, retention, migrations
   05-ux/                       97 wireframes (ASCII, English and Swahili), flows, tokens, copy, role matrix
-  06-delivery/                 process, estimates, pilot, training, legal checklist (planned)
-  07-quality/                  test strategy, performance, security review, risks  (planned)
-  08-operations/               runbook, backups, incidents, costs, school lifecycle (planned)
+  06-delivery/                 process, environments and CI, estimates, pilot, training, legal checklist
+  07-quality/                  test strategy, acceptance test catalogue, performance, security review, DPIA, risks
+  08-operations/               runbook, backups, incidents, cost model, data subject requests, school lifecycle
   09-roadmap/                  releases R1 to R3, gates, later ideas                (planned)
   decisions/                   architecture decision records (ADR-0001 onward)
 ```
 
-The status of each file is in [docs/README.md](docs/README.md). Planned sections are written in later passes.
+The status of each file is in [docs/README.md](docs/README.md). The roadmap section is written in a later pass.
 
 ## How to read it
 
@@ -86,7 +86,7 @@ The status of each file is in [docs/README.md](docs/README.md). Planned sections
 3. [Roles and permissions](docs/02-requirements/roles-and-permissions.md), then [state machines](docs/02-requirements/state-machines.md) and [business rules](docs/02-requirements/business-rules.md).
 4. [Functional](docs/02-requirements/functional.md) and [non-functional](docs/02-requirements/non-functional.md) requirements, with [acceptance criteria](docs/02-requirements/acceptance-criteria.md).
 5. [Open questions](docs/01-vision-and-scope/open-questions.md) and [assumptions](docs/01-vision-and-scope/assumptions.md). These hold the decisions that need a person (lawyer, pilot school, product owner).
-6. Architecture, data, UX, delivery, quality, operations and roadmap, once written (see the [index](docs/README.md)).
+6. Architecture, data and UX, then [delivery](docs/06-delivery/README.md) (start with the [estimates](docs/06-delivery/estimates.md), which test the source's 20-week plan), [quality](docs/07-quality/README.md) and [operations](docs/08-operations/README.md). The roadmap follows (see the [index](docs/README.md)).
 
 ## Conventions
 
