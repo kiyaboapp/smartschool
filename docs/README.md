@@ -10,7 +10,7 @@ Path names are relative to `docs/`.
 
 | File | Status | Purpose |
 |------|--------|---------|
-| [00-source-review.md](00-source-review.md) | Done | Critique of the source SRS v7.0: 57 findings, decisions, traceability from every source ID and SQL object. |
+| [00-source-review.md](00-source-review.md) | Done | Critique of the source SRS v7.0: 57 findings, decisions, resolution notes after the owner decisions of 2027-01-01 (section I), traceability from every source ID and SQL object. |
 
 ## 01 Vision and scope
 
@@ -33,8 +33,8 @@ Path names are relative to `docs/`.
 | [02-requirements/non-functional.md](02-requirements/non-functional.md) | Done | NFR-* with measures. |
 | [02-requirements/roles-and-permissions.md](02-requirements/roles-and-permissions.md) | Done | The 12 canonical roles and the permission matrix. |
 | [02-requirements/state-machines.md](02-requirements/state-machines.md) | Done | Attendance, lesson, document and missed-lesson state diagrams. Fallback approvers. Display semantics. |
-| [02-requirements/business-rules.md](02-requirements/business-rules.md) | Done | BR-001 to BR-039. |
-| [02-requirements/acceptance-criteria.md](02-requirements/acceptance-criteria.md) | Done | AT-001 to AT-059 in Given/When/Then. |
+| [02-requirements/business-rules.md](02-requirements/business-rules.md) | Done | BR-001 to BR-049. |
+| [02-requirements/acceptance-criteria.md](02-requirements/acceptance-criteria.md) | Done | AT-001 to AT-059 and AT-121 to AT-146 (student register) in Given/When/Then. The full catalogue of 140 tests is in 07-quality. |
 
 ## 03 Architecture
 
@@ -77,7 +77,7 @@ The first plan named `system-context.md`, `tech-stack.md`, `components.md`, `aut
 | [04-data/retention-and-archive.md](04-data/retention-and-archive.md) | Done | Retention per table, archive job, deletion, exit, what is not built yet. |
 | [04-data/migration-strategy.md](04-data/migration-strategy.md) | Done | Tooling, versioning, expand and contract, rollback, seeding, import from the source schema. |
 | [04-data/schema.draft.sql](04-data/schema.draft.sql) | Done | One ordered draft schema. Ran on PostgreSQL 19.0 with a Supabase stub. |
-| [04-data/rls-tests.sql](04-data/rls-tests.sql) | Done | 561 checks: tenant isolation, roles, state machines, fallback approvers, school-time deadlines, support grants, storage, audit, student entity and derived measures. All passed. |
+| [04-data/rls-tests.sql](04-data/rls-tests.sql) | Done | 581 checks: tenant isolation, roles, state machines, fallback approvers, school-time deadlines, support grants, storage, audit, student entity and derived measures. All passed. |
 
 The first plan named `data-model.md`, `retention-and-privacy.md` and `migrations.md`. Their content is in the ER files, `retention-and-archive.md` and `migration-strategy.md`.
 
@@ -115,9 +115,9 @@ The first plan named `wireframes-auth-and-admin.md`, `wireframes-attendance.md`,
 |------|--------|---------|
 | [06-delivery/README.md](06-delivery/README.md) | Done | Delivery overview, plan in one picture, decisions needed. |
 | [06-delivery/development-process.md](06-delivery/development-process.md) | Done | Team roles, branches, reviews, migration rules, definition of done (13 checks), keeping documents true. |
-| [06-delivery/environments-and-ci.md](06-delivery/environments-and-ci.md) | Done | Local, development, staging, production. CI pipeline, secrets, rollback, Android build and Play fee. |
-| [06-delivery/estimates.md](06-delivery/estimates.md) | Done | Bottom-up estimate of 29 work packages with ranges, test of the source's 20-week claim, delivery slices, options, backlog of 18 epics. |
-| [06-delivery/pilot-plan.md](06-delivery/pilot-plan.md) | Done | Pilot preconditions (Gate 1), stages A to C, measures, exit criteria (Gate 2), risks. |
+| [06-delivery/environments-and-ci.md](06-delivery/environments-and-ci.md) | Done | Local, development, staging and production by hosting stage (Cloudflare Pages, Supabase, R2 dump job), CI pipeline, secrets, rollback, Android build and Play fee. |
+| [06-delivery/estimates.md](06-delivery/estimates.md) | Done | Bottom-up estimate of 35 work packages with ranges, before and after the student register moved into R1 (255 to 307 days), test of the source's 20-week claim, delivery slices, options, backlog of 21 epics. |
+| [06-delivery/pilot-plan.md](06-delivery/pilot-plan.md) | Done | Pilot preconditions (Gate 1) with the Stage 0 to Stage 1 hosting gate, stages A to C, measures, exit criteria (Gate 2), risks. |
 | [06-delivery/training-and-onboarding.md](06-delivery/training-and-onboarding.md) | Done | Training per role, materials, schedule, support model, measures. |
 | [06-delivery/legal-checklist.md](06-delivery/legal-checklist.md) | Done | What was verified from PDPC pages, what could not be verified, 24 checklist items, questions for the lawyer. |
 
@@ -158,7 +158,7 @@ The first plan named `monitoring-and-alerting.md`, `incident-response.md`, `supp
 |------|--------|---------|
 | [09-roadmap/README.md](09-roadmap/README.md) | Done | Releases R1 to R3, gates, order of the R3 candidates, later ideas, sunset and exit. |
 | [09-roadmap/textbooks.md](09-roadmap/textbooks.md) | Done | Unambiguous shortfall formula with inputs, rounding and worked examples, ER sketch, screens, estimate. |
-| [09-roadmap/student-register-and-parent-sms.md](09-roadmap/student-register-and-parent-sms.md) | Done | Guardian data, consent, parent SMS design, cost, legal gate. |
+| [09-roadmap/student-register-and-parent-sms.md](09-roadmap/student-register-and-parent-sms.md) | Done | Parent SMS and parent portal (R3) after the student register and guardian contact moved into R1: consent per purpose, messages, cost, legal gate. File name kept for link stability. |
 | [09-roadmap/exams-and-necta-analysis.md](09-roadmap/exams-and-necta-analysis.md) | Done | Exam and marks model, grading scheme as data, analysis outputs, unverified NECTA rules. |
 | [09-roadmap/fees-and-mobile-money.md](09-roadmap/fees-and-mobile-money.md) | Done | Fee ledger first, reconciliation, integrated collection outline, regulatory gates. |
 | [09-roadmap/commercial-model-and-go-to-market.md](09-roadmap/commercial-model-and-go-to-market.md) | Done | Assumptions, pricing scenarios, free pilot term, sensitivity, go-to-market. |
@@ -178,7 +178,7 @@ The first plan named `monitoring-and-alerting.md`, `incident-response.md`, `supp
 | [decisions/0007-tenant-isolation.md](decisions/0007-tenant-isolation.md) | Done | Shared database, RLS, composite keys, test rule, Tanzania only. |
 | [decisions/0008-identity-and-two-factor.md](decisions/0008-identity-and-two-factor.md) | Done | Identifiers, reset paths, TOTP two-factor, recovery. |
 | [decisions/0009-offline-sync.md](decisions/0009-offline-sync.md) | Done | Drafts, idempotency, conflict rules, store choice. Release R2. |
-| [decisions/0010-student-and-enrolment-model.md](decisions/0010-student-and-enrolment-model.md) | Done | Students, enrolment history, derived attendance totals. |
+| [decisions/0010-student-and-enrolment-model.md](decisions/0010-student-and-enrolment-model.md) | Done | Students, enrolment history, derived attendance totals. Amended by ADR-0018. |
 | [decisions/0011-retention-and-archive.md](decisions/0011-retention-and-archive.md) | Done | Live, archive and deleted tiers. Periods provisional (OQ-006). |
 | [decisions/0012-reports-and-pdf.md](decisions/0012-reports-and-pdf.md) | Done | Figures in the database, print, client PDF, server merge. |
 | [decisions/0013-notification-channels.md](decisions/0013-notification-channels.md) | Done | In-app, push, optional SMS, quiet hours, evening report. |
@@ -193,7 +193,7 @@ The first plan named `monitoring-and-alerting.md`, `incident-response.md`, `supp
 
 ## Counts
 
-All 110 files of the tree are done and indexed above, plus this index (111 files under `docs/`: 110 indexed rows and `docs/README.md` itself). Add a row here whenever a file is added.
+All 118 files of the tree are done and indexed above, plus this index (119 files under `docs/`: 118 indexed rows and `docs/README.md` itself). Add a row here whenever a file is added.
 
 ## ID schemes
 

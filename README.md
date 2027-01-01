@@ -51,12 +51,16 @@ Documentation is written in **English**. User-facing terms, role names, screen l
 | Fallback approver | Absence read from staff attendance entered by the absent approver (deadlock) | Delegation, timeout, exclusion, vacancy. Staff attendance is context only | [ADR-0003](docs/decisions/0003-fallback-approver-design.md) |
 | Gaps in records | "Not entered", "not taught" and "pending" easily confused | Twelve derived display states for a period, so "Not entered", "Not taught" and "Pending" never merge. "Compensated" never rewrites history | [ADR-0004](docs/decisions/0004-not-entered-semantics.md) |
 | Attendance counts | Typed counts plus names that must match | Per-student marks, totals derived, mismatch impossible | [BR-006](docs/02-requirements/business-rules.md) |
-| Structure | No year, term, class or student entity | Year, term, class, stream, student roll, enrolment history | [FR-ORG-001](docs/02-requirements/functional.md), [FR-STU-002](docs/02-requirements/functional.md) |
+| Structure | No year, term, class or student entity | Year, term, class, stream, enrolment history | [FR-ORG-001](docs/02-requirements/functional.md), [FR-STU-002](docs/02-requirements/functional.md) |
+| Students | Free-text names among absentees, a richer register only as a later idea | **The student is the central entity** in the first release: stored names, status events (transfer, promotion, graduation), guardians with role-restricted contact, and derived per-student measures (attendance rate, repeated absence, trend, at-risk list) computed from approved marks | [ADR-0018](docs/decisions/0018-student-as-central-entity.md), [FR-STU-001 to FR-STU-014](docs/02-requirements/functional.md), [derived-student-measures.md](docs/04-data/derived-student-measures.md) |
 | Accounts | Username and password, no reset | Phone or email, reset by code, two-factor for leadership | [FR-AUT-001](docs/02-requirements/functional.md) to [FR-AUT-006](docs/02-requirements/functional.md) |
-| Geography | Inside and outside Tanzania, Tanzanian law only | Tanzania only for R1 to R3, hosting and transfer rules open for a lawyer | [OQ-002](docs/01-vision-and-scope/open-questions.md), [OQ-003](docs/01-vision-and-scope/open-questions.md) |
+| Geography | Inside and outside Tanzania, Tanzanian law only | **Tanzania only**, decided by the owner. Hosting outside Tanzania and the cross-border permit stay open for a lawyer | [OQ-002](docs/01-vision-and-scope/open-questions.md), [OQ-003](docs/01-vision-and-scope/open-questions.md) |
+| Operator and roles | Not stated | The operator is named SmartSchool (company details are placeholders). School is controller and SmartSchool processor, to be confirmed by a lawyer | [ADR-0021](docs/decisions/0021-operator-and-processor-roles.md) |
+| Hosting | Free tiers implied for production | Staged: free pilot on Cloudflare Pages and Supabase Free with **synthetic data only**, a paid Supabase plan before any real student name, own server later. Daily encrypted dump to Cloudflare R2. Vercel Hobby is non-commercial and only a fallback | [ADR-0019](docs/decisions/0019-staged-hosting.md), [hosting-and-costs.md](docs/03-architecture/hosting-and-costs.md) |
+| Breach notification | No rule | 24 hours to the school, 48 hours to decide, 72 hours to notify the Commission. **Internal policy**, because no legal deadline could be verified | [ADR-0020](docs/decisions/0020-breach-notification-policy.md), [breach-notification-policy.md](docs/08-operations/breach-notification-policy.md) |
 | Offline | "Offline-first", no conflict rules | Online in R1. Offline with idempotent drafts and explicit conflict rules in R2 | [FR-SYN-001](docs/02-requirements/functional.md) to [FR-SYN-004](docs/02-requirements/functional.md) |
 | Schema | Two SQL files and patches | One ordered, tested schema source, no patch files | [NFR-MNT-001](docs/02-requirements/non-functional.md), [NFR-MNT-002](docs/02-requirements/non-functional.md) |
-| Plan | 20 weeks, one developer | Re-estimated per release with rework and legal gates | [OQ-022](docs/01-vision-and-scope/open-questions.md) |
+| Plan | 20 weeks, one developer | Re-estimated per release with rework and legal gates. With the student register in R1: 307 expected build days, about 101 calendar weeks expected and 140 cautious for one developer (it was 84 and 116 before the register moved in) | [estimates.md](docs/06-delivery/estimates.md), [OQ-022](docs/01-vision-and-scope/open-questions.md) |
 
 ## Repository map
 
@@ -78,6 +82,8 @@ docs/
 ```
 
 The status of each file is in [docs/README.md](docs/README.md). Every file of the tree exists.
+
+**Size today:** 21 ADRs, 44 open questions, 119 functional and 54 non-functional requirements, 49 business rules, 140 acceptance tests, 50 tables and 8 views in the draft schema with 581 passing database checks, 108 wireframed screens (11 of them for students).
 
 ## How to read it
 

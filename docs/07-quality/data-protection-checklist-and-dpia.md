@@ -27,7 +27,7 @@ Status: **Designed** means the design or the draft schema contains the control. 
 | A15 | Staff data | Staff contact data limited to admin and the person. Cleared after retention | T12.27 to T12.29 | Yes | | Partly |
 | A16 | Support access | Time-boxed read-only grants, audited. Grants can never name student, guardian or marks tables | T14, T21.81, FR-SCH-005 | Yes (R2) | | No |
 | A17 | Guardian contact: lawful use, notice and consent reference | Only `school_admin` writes. Read by listed roles only. The school holds the paper form, the system holds its reference and date. Deleted with the student record | T21.12 to T21.25, T21.85, FR-STU-006, FR-STU-007, AT-123 to AT-125, AT-141 | Yes | | Yes (L-09, L-10, basis for children's data not read from the Act) |
-| A18 | Derived data about a child (flags) | Computed, not stored. Prompt for staff. Dismissal with a reason. Thresholds set by the school | T21.49 to T21.80, BR-043 to BR-046, AT-132 to AT-139 | Yes | | Partly (profiling rules not read from the Act) |
+| A18 | Derived data about a child (flags) | Computed, not stored. Prompt for staff. Dismissal with a reason. Thresholds set by the school | T21.49 to T21.80, T21.91 to T21.97, BR-043 to BR-046, AT-132 to AT-139 | Yes | | Partly (profiling rules not read from the Act) |
 | A19 | Where real data may live | No real names on a free database plan. Gate before Stage 1. Daily encrypted dump to R2 | NFR-PRI-009, NFR-AVA-006, NFR-AVA-007, [hosting-and-costs.md](../03-architecture/hosting-and-costs.md) | Yes | | Yes (L-07) |
 | A20 | Retention of student identity after leaving | Pseudonymisation of the student, deletion of guardians, clearing of free text | T16.9, T21.85, T21.86, AT-055, AT-140 | Yes, provisional periods | | Yes (L-11) |
 
