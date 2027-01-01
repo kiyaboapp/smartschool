@@ -104,7 +104,7 @@ Approved data only. Pending items are counts with no figures (AT-004).
 +------------------------------------------+
 ```
 
-**Fields:** approved attendance rate with stream counts by status, approved lesson counts by outcome, cases for Head comment, overdue promises (read), announcements. **Actions:** open report, open case to comment and close ([S-REV-07](review-and-followup.md#s-rev-07-head-comment-and-close-maoni-ya-mkuu-wa-shule)), post announcement. The Head approves nothing in the normal chain, so there is no approval queue card. A "Stuck item" card appears only when an item reached level 4 (override, BR-030).
+**Fields:** approved attendance rate with stream counts by status, approved lesson counts by outcome, cases for Head comment, overdue promises (read), announcements, number of students to follow up (from approved marks only, [S-STU-08](students.md#s-stu-08-at-risk-list-wanafunzi-wanaohitaji-ufuatiliaji)). **Actions:** open report, open case to comment and close ([S-REV-07](review-and-followup.md#s-rev-07-head-comment-and-close-maoni-ya-mkuu-wa-shule)), post announcement. The Head approves nothing in the normal chain, so there is no approval queue card. A "Stuck item" card appears only when an item reached level 4 (override, BR-030).
 
 ## S-DSH-04 Dashboard: Deputy Head Teacher (Makamu Mkuu wa Shule)
 
@@ -135,7 +135,7 @@ Approved data only. Pending items are counts with no figures (AT-004).
 +------------------------------------------+
 ```
 
-**Fields:** items eligible for the deputy by delegation, timeout, exclusion or vacancy with the reason, evening report summary, reviewers marked unavailable, attendance today in all states (the Deputy sees all states, FR-ATT-009). **Actions:** open queue ([S-REV-01](review-and-followup.md#s-rev-01-approval-queue-foleni-ya-idhini)), declare a reviewer unavailable for a date ([S-ADM-05](admin.md#s-adm-05-unavailability-and-delegation-kutokuwepo-na-kukabidhi)), open evening report, open missed-lesson cases.
+**Fields:** items eligible for the deputy by delegation, timeout, exclusion or vacancy with the reason, evening report summary, reviewers marked unavailable, attendance today in all states (the Deputy sees all states, FR-ATT-009), number of students to follow up ([S-STU-08](students.md#s-stu-08-at-risk-list-wanafunzi-wanaohitaji-ufuatiliaji), FR-STU-011). **Actions:** open queue ([S-REV-01](review-and-followup.md#s-rev-01-approval-queue-foleni-ya-idhini)), declare a reviewer unavailable for a date ([S-ADM-05](admin.md#s-adm-05-unavailability-and-delegation-kutokuwepo-na-kukabidhi)), open evening report, open missed-lesson cases.
 
 ## S-DSH-05 Dashboard: Chief Academic Master (Mtaaluma Mkuu)
 
@@ -200,7 +200,7 @@ Approved data only. Pending items are counts with no figures (AT-004).
 
 **Release:** R1.  
 **Roles:** `senior_discipline` R  
-**FR:** FR-ATT-003, FR-ATT-008, FR-ATT-007, FR-STF-001
+**FR:** FR-ATT-003, FR-ATT-008, FR-ATT-007, FR-STF-001, FR-STU-011
 
 ```text
 +-----------------------------------------+
@@ -215,6 +215,9 @@ Approved data only. Pending items are counts with no figures (AT-004).
 |  Absent students today         14       |
 |   Follow-up due 4    [ Open list ]      |
 |                                         |
+|  Students to follow up         5        |
+|   [ Open list ]                         |
+|                                         |
 |  Staff attendance today                 |
 |   Entered 0 of 31      [ Enter ]        |
 |                                         |
@@ -222,7 +225,7 @@ Approved data only. Pending items are counts with no figures (AT-004).
 +-----------------------------------------+
 ```
 
-**Fields:** items to review, streams not submitted after the cut-off (school setting), absentee count and follow-ups due, staff attendance entry status. **Actions:** open queue, open submission status ([S-ATT-03](attendance.md#s-att-03-submission-status-by-stream-hali-ya-mahudhurio)), open absentee list, enter staff attendance ([S-ATT-05](attendance.md#s-att-05-staff-attendance-entry-mahudhurio-ya-walimu)).
+**Fields:** items to review, streams not submitted after the cut-off (school setting), absentee count and follow-ups due, number of students to follow up (the at-risk list, derived from approved marks, [S-STU-08](students.md#s-stu-08-at-risk-list-wanafunzi-wanaohitaji-ufuatiliaji)), staff attendance entry status. **Actions:** open queue, open submission status ([S-ATT-03](attendance.md#s-att-03-submission-status-by-stream-hali-ya-mahudhurio)), open absentee list, enter staff attendance ([S-ATT-05](attendance.md#s-att-05-staff-attendance-entry-mahudhurio-ya-walimu)).
 
 ## S-DSH-08 Dashboard: Assistant Discipline Master (Mwalimu Msaidizi wa Nidhamu)
 
@@ -250,7 +253,7 @@ Approved data only. Pending items are counts with no figures (AT-004).
 
 Same data as the Senior Discipline Master. The review card lists only items that became eligible for the assistant and shows the reason (delegation, timeout, exclusion or vacant).
 
-**Fields:** as S-DSH-07, plus the eligibility reason per item. **Actions:** as S-DSH-07.
+**Fields:** as S-DSH-07 (including the number of students to follow up, FR-STU-011), plus the eligibility reason per item. **Actions:** as S-DSH-07.
 
 ## S-DSH-09 Dashboard: Teacher on Duty (Mwalimu wa Zamu)
 
@@ -282,7 +285,7 @@ Same data as the Senior Discipline Master. The review card lists only items that
 
 **Release:** R1.  
 **Roles:** `class_teacher` R  
-**FR:** FR-ATT-001, FR-ATT-003, FR-ATT-012, FR-ATT-013, FR-SYN-001
+**FR:** FR-ATT-001, FR-ATT-003, FR-ATT-012, FR-ATT-013, FR-SYN-001, FR-STU-011
 
 ```text
 +-----------------------------------------+
@@ -299,12 +302,13 @@ Same data as the Senior Discipline Master. The review card lists only items that
 |  Thu 12-03  Approved  40 of 42 present  |
 |  Wed 11-03  Approved  39 of 42 present  |
 |                                         |
+|  Students to follow up: 2  [ Open ]     |
 |  My lessons today: 3   [ Open ]         |
 |  Home | Attendance | Lessons | More     |
 +-----------------------------------------+
 ```
 
-**Fields:** today's attendance status for the stream (Not entered, Draft, Pending review, Returned, Approved), roll size by sex, recent days, offline queue count. A person who is both class teacher and subject teacher sees the lesson card. **Actions:** take attendance ([S-ATT-01](attendance.md#s-att-01-class-attendance-form-fomu-ya-mahudhurio-ya-darasa)), open a returned record, open today's lessons.
+**Fields:** today's attendance status for the stream (Not entered, Draft, Pending review, Returned, Approved), roll size by sex, recent days, offline queue count, students of the own stream to follow up ([S-STU-08](students.md#s-stu-08-at-risk-list-wanafunzi-wanaohitaji-ufuatiliaji), from the marks of the own stream). A person who is both class teacher and subject teacher sees the lesson card. **Actions:** take attendance ([S-ATT-01](attendance.md#s-att-01-class-attendance-form-fomu-ya-mahudhurio-ya-darasa)), open a returned record, open today's lessons.
 
 ## S-DSH-11 Dashboard: Subject Teacher (Mwalimu wa Somo)
 

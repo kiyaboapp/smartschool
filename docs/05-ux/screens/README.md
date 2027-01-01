@@ -1,6 +1,6 @@
 # Screens
 
-97 screens in 12 files. Each screen has an ASCII wireframe in a fenced `text` block, and the fields, validations, actions, roles and requirement IDs that belong to it. The screens are the design input for the build. They are not pixel designs.
+108 screens in 13 files. Each screen has an ASCII wireframe in a fenced `text` block, and the fields, validations, actions, roles and requirement IDs that belong to it. The screens are the design input for the build. They are not pixel designs.
 
 ## How to read a screen
 
@@ -21,7 +21,7 @@ Wireframes show a state, not every state. The states that every screen needs (lo
 
 ## Kiswahili variants
 
-Full English and Kiswahili wireframes exist for the four screens that the UX plan requires: sign in (S-AUT-01), class attendance form (S-ATT-01), approval queue (S-REV-01) and missed-lesson follow-up (S-REV-03, S-REV-04). Further Kiswahili variants: S-REV-02, S-REV-07, S-COM-03, S-RPT-01, S-STA-01, S-STA-02, S-SET-01. Every other screen is built from the string keys in [i18n-and-copy.md](../i18n-and-copy.md), so it exists in both languages at build time (NFR-USE-001), and the bracketed name in the heading is the Kiswahili title.
+Full English and Kiswahili wireframes exist for the four screens that the UX plan requires: sign in (S-AUT-01), class attendance form (S-ATT-01), approval queue (S-REV-01) and missed-lesson follow-up (S-REV-03, S-REV-04). Further Kiswahili variants: all eleven student screens in [students.md](students.md) (S-STU-01 to S-STU-11), S-REV-02, S-REV-07, S-COM-03, S-RPT-01, S-STA-01, S-STA-02, S-SET-01. Every other screen is built from the string keys in [i18n-and-copy.md](../i18n-and-copy.md), so it exists in both languages at build time (NFR-USE-001), and the bracketed name in the heading is the Kiswahili title.
 
 ## Index
 
@@ -60,6 +60,17 @@ Full English and Kiswahili wireframes exist for the four screens that the UX pla
 | [S-ADM-14](admin.md#s-adm-14-student-roll-and-enrolment-orodha-ya-wanafunzi) | Student roll and enrolment | Orodha ya wanafunzi | R1 | EN |
 | [S-ADM-15](admin.md#s-adm-15-student-import-from-csv-leta-wanafunzi-kwa-csv) | Student import from CSV | Leta wanafunzi kwa CSV | R1 | EN |
 | [S-ADM-16](admin.md#s-adm-16-term-and-year-rollover-and-promotion-mwisho-wa-muhula-na-mwaka) | Term and year rollover and promotion | Mwisho wa muhula na mwaka | R2 | EN |
+| [S-STU-01](students.md#s-stu-01-student-list-orodha-ya-wanafunzi) | Student list | Orodha ya wanafunzi | R1 | EN, SW |
+| [S-STU-02](students.md#s-stu-02-student-profile-and-timeline-wasifu-wa-mwanafunzi) | Student profile and timeline | Wasifu wa mwanafunzi | R1 | EN, SW |
+| [S-STU-03](students.md#s-stu-03-add-or-edit-student-and-guardians-ongeza-au-hariri-mwanafunzi) | Add or edit student and guardians | Ongeza au hariri mwanafunzi | R1 | EN, SW |
+| [S-STU-04](students.md#s-stu-04-record-a-status-event-and-enrolment-rekodi-tukio-la-mwanafunzi) | Record a status event and enrolment | Rekodi tukio la mwanafunzi | R1 | EN, SW |
+| [S-STU-05](students.md#s-stu-05-import-students-from-a-file-leta-wanafunzi-kwa-faili) | Import students from a file | Leta wanafunzi kwa faili | R1 | EN, SW |
+| [S-STU-06](students.md#s-stu-06-tick-the-absentees-with-context-weka-alama-kwa-wasiokuwepo) | Tick the absentees, with context | Weka alama kwa wasiokuwepo | R1 | EN, SW |
+| [S-STU-07](students.md#s-stu-07-student-attendance-history-historia-ya-mahudhurio-ya-mwanafunzi) | Student attendance history | Historia ya mahudhurio ya mwanafunzi | R1 | EN, SW |
+| [S-STU-08](students.md#s-stu-08-at-risk-list-wanafunzi-wanaohitaji-ufuatiliaji) | At-risk list | Wanafunzi wanaohitaji ufuatiliaji | R1 | EN, SW |
+| [S-STU-09](students.md#s-stu-09-derived-statistics-card-takwimu-za-mwanafunzi) | Derived statistics card | Takwimu za mwanafunzi | R1 | EN, SW |
+| [S-STU-10](students.md#s-stu-10-dismiss-a-flag-ondoa-tahadhari) | Dismiss a flag | Ondoa tahadhari | R1 | EN, SW |
+| [S-STU-11](students.md#s-stu-11-alert-thresholds-of-the-school-viwango-vya-tahadhari) | Alert thresholds of the school | Viwango vya tahadhari | R1 | EN, SW |
 | [S-PLT-01](platform.md#s-plt-01-schools-list-shule) | Schools list | Shule | R1 | EN |
 | [S-PLT-02](platform.md#s-plt-02-create-school-and-first-administrator-unda-shule) | Create school and first administrator | Unda shule | R1 | EN |
 | [S-PLT-03](platform.md#s-plt-03-school-detail-and-status-maelezo-ya-shule) | School detail and status | Maelezo ya shule | R1/R2 | EN |
@@ -133,6 +144,7 @@ Full English and Kiswahili wireframes exist for the four screens that the UX pla
 | [dashboards.md](dashboards.md) | Role dashboards | 12 |
 | [admin.md](admin.md) | School administration | 16 |
 | [platform.md](platform.md) | Platform administration | 3 |
+| [students.md](students.md) | Students, guardians, history and derived measures | 11 |
 | [attendance.md](attendance.md) | Attendance | 7 |
 | [lessons.md](lessons.md) | Lessons, plans and My information | 7 |
 | [review-and-followup.md](review-and-followup.md) | Approval queue and missed-lesson follow-up | 7 |

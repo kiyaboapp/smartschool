@@ -15,7 +15,7 @@ Language: prose is English. Screen titles carry the Kiswahili name in brackets, 
 | [i18n-and-copy.md](i18n-and-copy.md) | Copy rules, date and number formats, Kiswahili terms, role and reason labels, English and Kiswahili key table |
 | [screen-role-matrix.md](screen-role-matrix.md) | Every screen against the 12 roles, generated from the wireframes |
 | [screens/README.md](screens/README.md) | How to read a screen, Kiswahili variants, index of every screen |
-| [screens/](screens/README.md) | 12 files with the wireframes |
+| [screens/](screens/README.md) | 13 files with the wireframes |
 
 ## 2. Principles
 
@@ -29,7 +29,7 @@ Each principle is tied to a requirement so that it can be tested.
 | 4 | **A reviewer decides, nothing more.** Review screens have no edit control for figures. A return needs a reason | BR-005 |
 | 5 | **Say why you see it.** The approval queue shows why an item is yours (normal, delegation, timeout, exclusion, vacant). Nobody is left to guess after a fallback | ADR-0003 |
 | 6 | **Offline is normal.** A calm banner, a visible count of unsent items, nothing lost, the server wins on conflict and the human decides | FR-SYN-001, FR-SYN-003 |
-| 7 | **Need to know.** Student names appear only for the roles that need them. No screen has a field for illness or a guardian phone number | BR-012, FR-PRV-002, FR-STU-005 |
+| 7 | **Need to know.** Student names appear only for the roles that need them. Guardian name and phone appear only to the roles in [roles-and-permissions.md section 7](../02-requirements/roles-and-permissions.md#7-student-data-by-role-and-field). No screen has a field for illness | BR-012, FR-PRV-002, FR-STU-005, FR-STU-007 |
 | 8 | **One phone, one hand, bright sun.** 360 dp width, 48 dp targets, contrast of 4.5 or more measured, high contrast mode, no hover-only controls | NFR-PER-005, NFR-USE-004 |
 | 9 | **Light on data.** No web fonts, no images, no polling, a data saver switch, lazy PDF library | NFR-PER-001, NFR-PER-002 |
 | 10 | **Both languages everywhere.** Every string and every enumerated value has English and Kiswahili | NFR-USE-001 |
@@ -40,11 +40,11 @@ Each principle is tied to a requirement so that it can be tested.
 
 | Item | Count |
 |------|-------|
-| Screens (each with a wireframe) | 97 |
-| Screen files | 12 |
+| Screens (each with a wireframe) | 108 |
+| Screen files | 13 |
 | Dashboards (one per canonical role) | 12 |
 | Report screens | 14: the picker, the preview and 12 layouts, one for each report of the catalogue in [reports-and-pdf.md](../03-architecture/reports-and-pdf.md) |
-| Screens with English and Kiswahili wireframes | 12 (four required: sign in, attendance form, approval queue, missed-lesson follow-up) |
+| Screens with English and Kiswahili wireframes | 23 (four required: sign in, attendance form, approval queue, missed-lesson follow-up, plus seven further and the eleven student screens S-STU-01 to S-STU-11) |
 | Mermaid diagrams | 13 in user-flows.md (12 flows) and 1 screen map in information-architecture.md |
 
 The counts are checked by script when the documents are built (see section 6).
@@ -60,7 +60,7 @@ These decisions are not in the requirements yet, or fill a gap. They are marked 
 | The attendance submit confirms once when nobody is absent ("All 42 present?") | S-ATT-01 | Proposed, a guard against a mis-tap |
 | The approval queue shows only items eligible now, with the reason | S-REV-01 | Decided by ADR-0003 |
 | The Head sees counts of pending and returned items and figures of approved items only | S-DSH-03, S-ATT-03 | Decided (FR-ATT-009) |
-| Class teacher may edit enrolments of the stream and cannot add students | S-ADM-14 | Draft default, OQ-029 |
+| Class teacher may edit enrolments of the stream and cannot add students or record status events | S-ADM-14, S-STU-04 | Draft default, OQ-029 |
 | Second confirmation by the Head for school deletion. Support access: 7 day maximum, named tables only, confirmed by the Head or the Deputy | S-SET-07, S-SET-08 | Decided (default), OQ-030 |
 | Per-school times and limits (cut-off 09:30, evening report 16:30, SMS cap, textbook target) | S-SET-05 | Open, OQ-032, not columns of the draft schema yet |
 | Sign-in route budget of 250 KB | Accessibility doc | Open, OQ-033 |
@@ -74,7 +74,7 @@ These decisions are not in the requirements yet, or fill a gap. They are marked 
 | No textbook tables in the draft schema | S-BOK-01 to S-BOK-03 fields are design input for a later migration | [screens/textbooks.md](screens/textbooks.md) |
 | `school_settings` lacks four operating settings | S-SET-05 shows them as planned | OQ-032 |
 | NFR-PER-001 and NFR-PER-002 do not agree at 400 kbit/s | A 500 KB route takes 10.2 s, the sign-in budget is 8 s. Fixed by splitting the budget per route | OQ-033 (Decided), NFR-PER-002 |
-| The roles document gives `class_teacher` CRU on the stream roll, the draft schema leaves creation to `school_admin` | S-ADM-14 follows the schema | OQ-029 |
+| The schema lets `class_teacher` read the stream roll and create or change its enrolments, and leaves creating students and recording status events to `school_admin` | S-ADM-14 and S-STU-03 follow the schema. The roles matrix now says the same | OQ-029 |
 | No reason for the Head to see unapproved figures in an emergency | Screens follow FR-ATT-009 | OQ-021 |
 | The structured in-app lesson plan is release R3 | S-LES-05 is upload only | FR-DOC-006 |
 | The permission matrix in [roles-and-permissions.md](../02-requirements/roles-and-permissions.md) section 4 is narrower than the text of the same file in four places: staff attendance has no S for the discipline masters, teaching documents have no A for `deputy_head`, lesson records and documents have no override (X) for `head_teacher`, and `chief_academic` has no C or S on lesson records although the decisions table says the Chief may enter | The screens follow section 6 and the decisions table (S-ATT-05, S-ATT-06, S-LES-02, S-LES-04, S-REV-01) | To be fixed in the matrix by the requirements owner |
@@ -84,7 +84,7 @@ These decisions are not in the requirements yet, or fill a gap. They are marked 
 | Check | Result |
 |-------|--------|
 | Every `FR-`, `NFR-`, `BR-`, `AT-` and `OQ-` ID cited in the screens exists in its source file | A script compared each ID with [functional.md](../02-requirements/functional.md), [non-functional.md](../02-requirements/non-functional.md), [business-rules.md](../02-requirements/business-rules.md), [acceptance-criteria.md](../02-requirements/acceptance-criteria.md) and [open-questions.md](../01-vision-and-scope/open-questions.md). All found |
-| Every screen has a Release, Roles and FR line, a wireframe, Fields and Actions | Script, 97 of 97 |
+| Every screen has a Release, Roles and FR line, a wireframe, Fields and Actions | Script, 108 of 108 |
 | Role codes in every wireframe are the 12 codes of [roles-and-permissions.md](../02-requirements/roles-and-permissions.md), and only the five review roles hold the letter A | Script |
 | Rights on each screen compared with the permission matrix (section 4) for the screens that map to one matrix row | Script, 303 role entries checked, 14 deviations. 4 were removed (an update right on follow-up reports and the review letter A on confirm screens), 10 remain. Two are reads implied by other rights, eight follow section 6 or the decisions table, see section 5 |
 | The matrix is generated from the wireframes | [screen-role-matrix.md](screen-role-matrix.md) |

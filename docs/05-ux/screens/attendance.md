@@ -5,6 +5,8 @@ The attendance form is the most used screen of the product and the one with the 
 - **Default is present.** Only exceptions are touched (FR-ATT-001). A stream of 42 with 3 absentees needs 3 taps plus Submit.
 - **Totals are derived, never typed** (BR-006, FR-ATT-002). The "live count" panel shows the derived figures per sex while the teacher marks, so an error in names is seen at once. A mismatch between names and counts cannot exist, and the panel proves it by showing `Enrolled = Present + Truant + Permitted + Sick` for each sex.
 - **Absentee names come from the roll**, not free text (FR-STU-002). There is no field to type a number of absentees.
+- **Tick the absentees.** The teacher ticks only the students who are not present. Tapping a ticked name opens the student sheet of [S-STU-06](students.md#s-stu-06-tick-the-absentees-with-context-weka-alama-kwa-wasiokuwepo), which shows the recent pattern of that student from approved days (the marking rules stay FR-ATT-001 and FR-ATT-002).
+- **Student-level history and flags** live in [students.md](students.md): attendance history of one student (S-STU-07), at-risk list (S-STU-08), derived card (S-STU-09). Punctuality is not recorded (BR-047).
 - The form works offline (FR-SYN-001). The banner and conflict screens are in [system-states.md](system-states.md).
 - No health detail: the status is the category `sick`, with no note field (FR-PRV-002, BR-012).
 
@@ -168,9 +170,9 @@ Shown when the teacher opens a session that is Submitted, Returned or Approved.
 
 **Release:** R1 for the list, R2 for follow-up notes.  
 **Roles:** `senior_discipline` CRU; `assistant_discipline` CRU; `deputy_head` R; `head_teacher` R; `class_teacher` R  
-**FR:** FR-ATT-006, FR-ATT-007, FR-ATT-009, FR-PRV-002, FR-PRV-004, BR-012
+**FR:** FR-ATT-006, FR-ATT-007, FR-ATT-009, FR-PRV-002, FR-PRV-004, FR-STU-007, BR-012
 
-Absentee names are shown only to these roles (matrix, "Absentee names"). The follow-up records contact made, outcome category and next action date. It has no health field.
+Absentee names are shown only to these roles (matrix, "Absentee names"). The follow-up records contact made, outcome category and next action date. It has no health field. The discipline masters read the guardian name and phone of a listed student from the Guardians tab of the profile ([S-STU-02](students.md#s-stu-02-student-profile-and-timeline-wasifu-wa-mwanafunzi)) to make the contact. The class teacher reads it only for students of the own stream. `deputy_head` and `head_teacher` read it too. The phone number is never part of the exported list (FR-STU-007, FR-PRV-004).
 
 ```text
 +-----------------------------------------------------------+

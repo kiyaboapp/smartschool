@@ -61,15 +61,15 @@ System states are not destinations. They appear on top of any screen (banners, c
 | Role | Phone bottom navigation (4 + More) | Daily task (1 tap) | More contains |
 |------|------------------------------------|--------------------|---------------|
 | `platform_admin` | Home, Schools, Settings | Create school (S-PLT-02) | Security, notifications |
-| `school_admin` | Home, People, Structure, Audit | Staff list (S-ADM-01) | Roles, settings, school profile, data export, support grant, announcements, reports |
-| `head_teacher` | Home, Reports, Cases, Announcements | Head comment (S-REV-07) | Audit, attendance status, notifications |
-| `deputy_head` | Home, Queue, Reports, Cases | Queue (S-REV-01) | Unavailability, staff attendance review, announcements, attendance status, evening report |
+| `school_admin` | Home, People, Students, Structure | Staff list (S-ADM-01) | Roles, settings and alert thresholds (S-STU-11), school profile, audit, data export, support grant, announcements, reports |
+| `head_teacher` | Home, Reports, Cases, Announcements | Head comment (S-REV-07) | Audit, attendance status, students and at-risk list (S-STU-01, S-STU-08), notifications |
+| `deputy_head` | Home, Queue, Reports, Cases | Queue (S-REV-01) | Unavailability, staff attendance review, announcements, attendance status, evening report, students and at-risk list (S-STU-01, S-STU-08) |
 | `chief_academic` | Home, Queue, Timetable, Reports | Queue (S-REV-01) | Cases, cover, compliance, subjects, topics, announcements |
 | `assistant_academic` | Home, Lessons, Cases, Documents | Not entered periods (S-LES-01 for a teacher) | Cover proposals, reports, topics, announcements |
-| `senior_discipline` | Home, Attendance, Queue, Staff | Queue (S-REV-01) | Absent students, duty roster, reports, announcements |
-| `assistant_discipline` | Home, Attendance, Queue, Staff | Queue (S-REV-01) | Absent students, duty roster, reports, announcements |
+| `senior_discipline` | Home, Attendance, Queue, Staff | Queue (S-REV-01) | Absent students, at-risk list (S-STU-08), students (S-STU-01), duty roster, reports, announcements |
+| `assistant_discipline` | Home, Attendance, Queue, Staff | Queue (S-REV-01) | Absent students, at-risk list (S-STU-08), students (S-STU-01), duty roster, reports, announcements |
 | `duty_teacher` | Home, Report, Announce | Conduct report (S-COM-03) | My information, duty roster |
-| `class_teacher` | Home, Attendance, Lessons, More | Take attendance (S-ATT-01) | My information, stream history, announcements |
+| `class_teacher` | Home, Attendance, Lessons, More | Take attendance (S-ATT-01) | My information, my students and at-risk list (S-STU-01, S-STU-08), stream history, announcements |
 | `subject_teacher` | Home, Lessons, My information, More | Today's lessons (S-LES-01) | Documents, cases, announcements, reports (own) |
 | `storekeeper` | Home, Stock, Reports, More | Add stock (S-BOK-02) | Announcements |
 
@@ -87,6 +87,7 @@ A dashboard card exists only if the role can act on it or must know it. The card
 | Dashboards | S-DSH-01 to S-DSH-12 | [dashboards.md](screens/dashboards.md) |
 | Administration | S-ADM-01 to S-ADM-16 | [admin.md](screens/admin.md) |
 | Platform | S-PLT-01 to S-PLT-03 | [platform.md](screens/platform.md) |
+| Students | S-STU-01 to S-STU-11 | [students.md](screens/students.md) |
 | Attendance | S-ATT-01 to S-ATT-07 | [attendance.md](screens/attendance.md) |
 | Lessons | S-LES-01 to S-LES-07 | [lessons.md](screens/lessons.md) |
 | Review and follow-up | S-REV-01 to S-REV-07 | [review-and-followup.md](screens/review-and-followup.md) |
@@ -128,7 +129,8 @@ The source (digest item 7) lists these screens. Each has a mockup, and the revie
 |----------|-----|---------|
 | Password reset, first sign-in, two-factor, school switch | Source had no reset and named two-factor without design | S-AUT-02 to S-AUT-05 |
 | Platform admin and school creation | Source names the role and no screen | S-PLT-01 to S-PLT-03 |
-| Student roll, import, rollover, calendar, terms, holidays, delegation and cover | Source had no student entity, no year or term, and a deadlock in the fallback | S-ADM-03, S-ADM-05, S-ADM-06, S-ADM-11, S-ADM-13 to S-ADM-16 |
+| Student roll, import, rollover, calendar, terms, holidays, delegation and cover | Source had no student entity, no year or term, and a deadlock in the fallback | S-ADM-03, S-ADM-05, S-ADM-06, S-ADM-11, S-ADM-13, S-ADM-16 |
+| Student register: list, profile with timeline, guardians, status events, import, history, at-risk list, derived card, thresholds | ADR-0018 makes the student the central entity | S-STU-01 to S-STU-11 (S-ADM-14 and S-ADM-15 point to them) |
 | Attendance status, correction request, discipline follow-up, submission status | Revisions and the "not entered" rule | S-ATT-02 to S-ATT-04 |
 | Notification list, preferences | Source names push only | S-COM-04, S-SET-03 |
 | Textbook module | v7 addendum | S-BOK-01 to S-BOK-03 |

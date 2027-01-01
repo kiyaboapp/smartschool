@@ -76,6 +76,17 @@ The terms below are taken from the [glossary](../01-vision-and-scope/glossary.md
 | Password | Nenosiri | |
 | Save, Cancel, Send, Return, Approve | Hifadhi, Ghairi, Tuma, Rudisha, Idhinisha | |
 | Yes, No | Ndiyo, Hapana | |
+| Student, Students | Mwanafunzi, Wanafunzi | |
+| Guardian | Mlezi (plural walezi) | Used for the adult linked to the student. "Mzazi" (parent) is not used, as the person may not be a parent |
+| Admission number | Namba ya usajili | |
+| Transfer | Uhamisho | |
+| Promote, Repeat a class | Pandisha darasa, Rudia darasa | |
+| Graduate | Hitimu | |
+| Timeline | Historia | |
+| Summary | Muhtasari | |
+| Attendance rate | Asilimia ya mahudhurio | |
+| Unexcused, Excused | Bila ruhusa, Kwa ruhusa au ugonjwa | Unexcused is the status Truant. Excused is Permitted or Sick (BR-045) |
+| Flag, Dismiss a flag | Tahadhari, Ondoa tahadhari | A flag is a prompt for staff, not a finding |
 
 ## 4. Enumerated values with both labels
 
@@ -129,6 +140,51 @@ Codes and English names are those of [roles-and-permissions.md](../02-requiremen
 | `holiday.public` / `.school` / `.exam` | Public / School / Exam | Umma / Shule / Mtihani |
 
 The missed reason and staff absence categories are the enumerated values of the draft schema (`missed_reason`, `staff_absence_reason`). The duty categories are the allowed values of `duty_reports.categories`. Medical detail has no key because the system has no field for it (BR-012).
+
+### 4.3 Student statuses, events, guardians and flags
+
+Codes are those of [state-machines.md section 7](../02-requirements/state-machines.md#7-student-status), the enumerated types in [schema.draft.sql](../04-data/schema.draft.sql) and [derived-student-measures.md](../04-data/derived-student-measures.md).
+
+| Value | English | Kiswahili |
+|-------|---------|-----------|
+| `student_status.active` | Active | Anasoma |
+| `student_status.transferred` | Transferred | Amehamia shule nyingine |
+| `student_status.withdrawn` | Withdrawn | Ameacha shule |
+| `student_status.graduated` | Graduated | Amehitimu |
+| `student_status.deceased` | Deceased | Amefariki |
+| `student_event.admission` | Admission | Kuandikishwa |
+| `student_event.transfer_in` | Transfer in | Amehamia hapa |
+| `student_event.promoted` | Promoted | Amepandishwa darasa |
+| `student_event.repeated` | Repeated | Amerudia darasa |
+| `student_event.transfer_out` | Transfer out | Amehama |
+| `student_event.discontinued` | Discontinued | Ameacha |
+| `student_event.graduated` | Graduated | Amehitimu |
+| `student_event.deceased` | Deceased | Amefariki |
+| `student_event.readmitted` | Readmitted | Amerudi shuleni |
+| `enrol_reason.admission` | Admission | Kuandikishwa |
+| `enrol_reason.promotion` | Promotion | Kupandishwa |
+| `enrol_reason.repeat` | Repeat | Kurudia |
+| `enrol_reason.transfer_in` | Transfer in | Kuhamia hapa |
+| `enrol_reason.readmission` | Readmission | Kurudi shuleni |
+| `enrol_reason.stream_change` | Stream change | Kubadilisha mkondo |
+| `enrol_reason.correction` | Correction | Marekebisho |
+| `guardian.mother` | Mother | Mama |
+| `guardian.father` | Father | Baba |
+| `guardian.grandparent` | Grandparent | Babu au bibi |
+| `guardian.sibling` | Sibling | Kaka au dada |
+| `guardian.aunt_uncle` | Aunt or uncle | Shangazi, mama mdogo, mjomba au baba mdogo |
+| `guardian.guardian` | Guardian | Mlezi |
+| `guardian.other` | Other | Mwingine |
+| `flag.low_rate` | Low attendance rate | Asilimia ndogo ya mahudhurio |
+| `flag.consecutive_absence` | Absent days in a row | Siku mfululizo bila kuhudhuria |
+| `flag.repeated_absence` | Repeated unexcused absence | Utoro unaorudiwa |
+| `flag.truancy_pattern` | Truancy on the same weekday | Utoro wa siku moja ya wiki |
+| `flag.declining_trend` | Attendance going down | Mahudhurio yanashuka |
+| `stu.prompt` | A prompt for staff, not a finding about the child. | Kidokezo kwa walimu, si hukumu kuhusu mtoto. |
+| `stu.punctuality` | Punctuality: not measured. | Kuchelewa shuleni: hakipimwi. |
+| `stu.frommarks` | From the marks you can see. | Kutoka kwa mahudhurio unayoweza kuona. |
+
+Enrolment reasons and event kinds share some words on purpose: an event is what happened, an enrolment reason is why a row of the roll was added. The student-level Kiswahili strings are proposals marked `needs-review` (section 6).
 
 ## 5. Key table (selected, the screens use more)
 

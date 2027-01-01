@@ -361,30 +361,10 @@ The period times are examples. The real grid is entered by the school.
 ## S-ADM-14 Student roll and enrolment (Orodha ya wanafunzi)
 
 **Release:** R1.  
-**Roles:** `school_admin` CRUD; `class_teacher` RU; `head_teacher` R; `deputy_head` R; `chief_academic` R; `assistant_academic` R; `senior_discipline` R; `assistant_discipline` R; `subject_teacher` R  
+**Roles:** `school_admin` CRU; `class_teacher` RU (enrolments of the own stream); `head_teacher` R; `deputy_head` R; `chief_academic` R; `assistant_academic` R; `senior_discipline` R; `assistant_discipline` R; `subject_teacher` R (streams where they teach)  
 **FR:** FR-STU-001, FR-STU-002, FR-STU-004, FR-STU-005, OQ-029
 
-Class teachers see and edit only their stream. Subject teachers see names in their own streams (matrix). Guardian contact data is not stored (FR-STU-005).
-
-```text
-+-----------------------------------------------------------+
-|  Form II A, 2026              42 students   [+ Add] [CSV] |
-+-----------------------------------------------------------+
-|  Adm no   Name                Sex  Status     Since       |
-|  2026/001 Amina Hassan        F    Active     05-01-2026  |
-|  2026/002 Baraka Joseph       M    Active     05-01-2026  |
-|  2026/017 Zuhura Salum        F    Transferred 02-03-2026 |
-|  Tabs: Roll | History | Transfers                         |
-+-----------------------------------------------------------+
-|  Student: Baraka Joseph                                   |
-|  Admission no * [2026/002]  Name * [Baraka Joseph]        |
-|  Sex * (o) M ( ) F   Date of birth [optional]             |
-|  Status [Active v]   Stream [Form II A v] Reason [Admit v]|
-|  [ CANCEL ]                              [ SAVE ]         |
-+-----------------------------------------------------------+
-```
-
-**Fields:** admission number, full name, sex (M or F, BR-016), optional date of birth, status (active, transferred, withdrawn, graduated, deceased), stream and enrolment reason (admission, promotion, repeat, transfer_in, stream_change, correction). **Validations:** admission number unique in the school, a student has at most one active enrolment (BR-017), changes close the old enrolment and open a new one, history is never overwritten. Only `school_admin` creates students, as in the draft schema. The class teacher changes enrolments of the own stream (OQ-029, recommended default, to confirm with the pilot school). **Actions:** add, edit, transfer, withdraw, open history.
+**Moved.** The roll, the profile, the add and edit form and the status events are designed in [students.md](students.md): [S-STU-01](students.md#s-stu-01-student-list-orodha-ya-wanafunzi) (list), [S-STU-02](students.md#s-stu-02-student-profile-and-timeline-wasifu-wa-mwanafunzi) (profile and timeline), [S-STU-03](students.md#s-stu-03-add-or-edit-student-and-guardians-ongeza-au-hariri-mwanafunzi) (add or edit, with guardians) and [S-STU-04](students.md#s-stu-04-record-a-status-event-and-enrolment-rekodi-tukio-la-mwanafunzi) (transfer, promotion, repeat, graduation, discontinuation, readmission). This entry stays so that links to S-ADM-14 keep working. The status is no longer a field to edit: it changes only when an event is recorded (BR-040). The class teacher changes enrolments of the own stream and creates no students (OQ-029, to confirm with the pilot school).
 
 ## S-ADM-15 Student import from CSV (Leta wanafunzi kwa CSV)
 
@@ -392,27 +372,7 @@ Class teachers see and edit only their stream. Subject teachers see names in the
 **Roles:** `school_admin` C  
 **FR:** FR-STU-003, FR-STU-001, FR-STU-002, OQ-007
 
-```text
-+-----------------------------------------------------------+
-|  Import students                Step 2 of 3: Preview      |
-+-----------------------------------------------------------+
-|  File: form2a-2026.csv   42 rows   Stream: [Form II A v]  |
-|  Template: admission_no, full_name, sex, date_of_birth    |
-|                                                           |
-|  New 38    Duplicate adm. no 2    Errors 2                |
-|                                                           |
-|  Line  Adm no    Name            Sex  Result              |
-|  2     2026/001  Amina Hassan    F    New                 |
-|  8     2026/007  Joseph Mushi    M    Duplicate: exists   |
-|                                       in Form I B (skip)  |
-|  15    2026/015  Fatma Juma      X    Error: sex M or F   |
-|  23    2026/023  (blank)         M    Error: name needed  |
-|                                                           |
-|  [ Download error report ]  [ IMPORT 38 NEW STUDENTS ]    |
-+-----------------------------------------------------------+
-```
-
-**Fields:** CSV file, target stream, column mapping when headers differ. **Validations:** duplicate detection on admission number inside the file and against the school, sex must be M or F, name required, 200 rows at most per file, nothing is saved before the preview is accepted. **Actions:** choose file, map columns, import valid new rows, download error report. Duplicates are skipped and never overwrite an existing student. The import creates students and their enrolment for the stream and year in one step.
+**Moved.** The import with column mapping, preview, duplicate choice and result is designed in [S-STU-05](students.md#s-stu-05-import-students-from-a-file-leta-wanafunzi-kwa-faili). The file limit is 2,000 rows (NFR-PER-007), the template has the three name parts and optional guardian columns, and the file is not stored. This entry stays so that links to S-ADM-15 keep working.
 
 ## S-ADM-16 Term and year rollover and promotion (Mwisho wa muhula na mwaka)
 

@@ -55,9 +55,20 @@ Letters: C create, R read, U update, D delete (soft), S submit, A approve or ret
 | [S-ADM-11](screens/admin.md#s-adm-11-timetable-cover-and-swaps-mbadala-wa-kipindi) | Timetable cover and swaps | - | CRU | R | R | CRU | C | - | - | - | R | R | - |
 | [S-ADM-12](screens/admin.md#s-adm-12-duty-roster-ratiba-ya-zamu) | Duty roster | - | CRU | R | CRU | R | R | CRU | CRU | R | R | R | - |
 | [S-ADM-13](screens/admin.md#s-adm-13-holidays-and-non-school-days-likizo) | Holidays and non-school days | - | CRU | R | R | R | R | R | R | R | R | R | R |
-| [S-ADM-14](screens/admin.md#s-adm-14-student-roll-and-enrolment-orodha-ya-wanafunzi) | Student roll and enrolment | - | CRUD | R | R | R | R | R | R | - | RU | R | - |
+| [S-ADM-14](screens/admin.md#s-adm-14-student-roll-and-enrolment-orodha-ya-wanafunzi) | Student roll and enrolment | - | CRU | R | R | R | R | R | R | - | RU | R | - |
 | [S-ADM-15](screens/admin.md#s-adm-15-student-import-from-csv-leta-wanafunzi-kwa-csv) | Student import from CSV | - | C | - | - | - | - | - | - | - | - | - | - |
 | [S-ADM-16](screens/admin.md#s-adm-16-term-and-year-rollover-and-promotion-mwisho-wa-muhula-na-mwaka) | Term and year rollover and promotion | - | CRU | R | R | RU | - | - | - | - | - | - | - |
+| [S-STU-01](screens/students.md#s-stu-01-student-list-orodha-ya-wanafunzi) | Student list | - | R | R | R | R | R | R | R | - | R | R | - |
+| [S-STU-02](screens/students.md#s-stu-02-student-profile-and-timeline-wasifu-wa-mwanafunzi) | Student profile and timeline | - | R | R | R | R | R | R | R | - | R | R | - |
+| [S-STU-03](screens/students.md#s-stu-03-add-or-edit-student-and-guardians-ongeza-au-hariri-mwanafunzi) | Add or edit student and guardians | - | CRU | - | - | - | - | - | - | - | - | - | - |
+| [S-STU-04](screens/students.md#s-stu-04-record-a-status-event-and-enrolment-rekodi-tukio-la-mwanafunzi) | Record a status event and enrolment | - | C | - | - | - | - | - | - | - | - | - | - |
+| [S-STU-05](screens/students.md#s-stu-05-import-students-from-a-file-leta-wanafunzi-kwa-faili) | Import students from a file | - | C | - | - | - | - | - | - | - | - | - | - |
+| [S-STU-06](screens/students.md#s-stu-06-tick-the-absentees-with-context-weka-alama-kwa-wasiokuwepo) | Tick the absentees, with context | - | - | - | - | - | - | - | - | - | CUS | - | - |
+| [S-STU-07](screens/students.md#s-stu-07-student-attendance-history-historia-ya-mahudhurio-ya-mwanafunzi) | Student attendance history | - | - | R | R | - | - | R | R | - | R | - | - |
+| [S-STU-08](screens/students.md#s-stu-08-at-risk-list-wanafunzi-wanaohitaji-ufuatiliaji) | At-risk list | - | - | R | RX | - | - | RX | RX | - | RX | - | - |
+| [S-STU-09](screens/students.md#s-stu-09-derived-statistics-card-takwimu-za-mwanafunzi) | Derived statistics card | - | - | R | R | - | - | R | R | - | R | - | - |
+| [S-STU-10](screens/students.md#s-stu-10-dismiss-a-flag-ondoa-tahadhari) | Dismiss a flag | - | - | C | C | - | - | C | C | - | C | - | - |
+| [S-STU-11](screens/students.md#s-stu-11-alert-thresholds-of-the-school-viwango-vya-tahadhari) | Alert thresholds of the school | - | RU | R | R | R | R | R | R | R | R | R | R |
 | [S-PLT-01](screens/platform.md#s-plt-01-schools-list-shule) | Schools list | R | - | - | - | - | - | - | - | - | - | - | - |
 | [S-PLT-02](screens/platform.md#s-plt-02-create-school-and-first-administrator-unda-shule) | Create school and first administrator | C | - | - | - | - | - | - | - | - | - | - | - |
 | [S-PLT-03](screens/platform.md#s-plt-03-school-detail-and-status-maelezo-ya-shule) | School detail and status | RU | - | - | - | - | - | - | - | - | - | - | - |
@@ -135,14 +146,14 @@ Letters: C create, R read, U update, D delete (soft), S submit, A approve or ret
 | Role | Screens |
 |------|---------|
 | `platform_admin` | 14 |
-| `school_admin` | 63 |
-| `head_teacher` | 70 |
-| `deputy_head` | 70 |
-| `chief_academic` | 63 |
-| `assistant_academic` | 63 |
-| `senior_discipline` | 48 |
-| `assistant_discipline` | 48 |
-| `duty_teacher` | 34 |
-| `class_teacher` | 43 |
-| `subject_teacher` | 48 |
-| `storekeeper` | 30 |
+| `school_admin` | 70 |
+| `head_teacher` | 77 |
+| `deputy_head` | 78 |
+| `chief_academic` | 66 |
+| `assistant_academic` | 66 |
+| `senior_discipline` | 55 |
+| `assistant_discipline` | 55 |
+| `duty_teacher` | 35 |
+| `class_teacher` | 51 |
+| `subject_teacher` | 51 |
+| `storekeeper` | 31 |

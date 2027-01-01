@@ -188,28 +188,45 @@ flowchart TD
     S --> ST["Staff S-ADM-01 to S-ADM-03 and roles S-ADM-04"]
     ST --> HO["Holidays S-ADM-13, duty roster S-ADM-12"]
     HO --> TT["Timetable S-ADM-10"]
-    TT --> SR["Student roll and import S-ADM-14, S-ADM-15"]
+    TT --> SR["Student roll and import S-STU-01, S-STU-05"]
     SR --> GO["Go live: class teachers take attendance"]
 ```
 
 ## 8. Student import
 
-Requirements: FR-STU-001 to FR-STU-003.
+Requirements: FR-STU-001 to FR-STU-003, FR-STU-006, FR-STU-014.
 
 ```mermaid
 flowchart TD
-    A["Choose stream and CSV file S-ADM-15"] --> B["Map columns if needed"]
-    B --> C["Preview: new, duplicate, error rows"]
-    C --> D{"Errors?"}
-    D -->|"yes"| E["Download error report, fix file, choose again"]
+    A["Choose CSV or spreadsheet file S-STU-05"] --> B["Map columns if needed"]
+    B --> C["Preview: new, duplicate, possible duplicate, error rows"]
+    C --> D{"Errors or duplicates?"}
+    D -->|"yes"| E["Download error report, choose skip or stop, fix file"]
     E --> A
-    D -->|"no or accepted to skip bad rows"| F["Import valid new rows with enrolment for the year"]
-    F --> G["Roll shows on S-ADM-14"]
+    D -->|"no, or accepted to skip bad rows"| F["Load valid rows: student, admission event, enrolment, guardian"]
+    F --> G["Roll shows on S-STU-01"]
+```
+
+## 8a. Student status events and the at-risk list
+
+Requirements: FR-STU-004, FR-STU-008, FR-STU-011, FR-STU-012, BR-040 to BR-046.
+
+```mermaid
+flowchart TD
+    A["school_admin opens the profile S-STU-02"] --> B["Record an event S-STU-04: legal kinds only"]
+    B --> C{"Leaving event?"}
+    C -->|"yes"| D["Status changes, open enrolment ends on the event date, student leaves the at-risk list"]
+    C -->|"promoted or repeated"| E["Add the enrolment for the next year"]
+    C -->|"readmitted"| F["Status active, add an enrolment with reason readmission"]
+    G["Class teacher marks attendance S-STU-06"] --> H["Reviewer approves"]
+    H --> I["At-risk list S-STU-08 shows flags from approved marks"]
+    I --> J["Teacher or master dismisses a flag with a reason S-STU-10"]
+    J --> K["Flag returns when a later absence is approved"]
 ```
 
 ## 9. Term and year rollover
 
-Requirements: FR-ORG-008, FR-STU-004.
+Requirements: FR-ORG-008, FR-STU-004 (events per student in S-STU-04, bulk wizard in S-ADM-16).
 
 ```mermaid
 flowchart TD

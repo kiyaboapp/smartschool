@@ -1,6 +1,6 @@
 # Screens: announcements, conduct report and notifications
 
-Announcements go to staff, not to students or parents (no guardian contact is stored in R1 and R2, FR-STU-005). Text must not hold student names or medical detail. Notification rules (no personal data in push and SMS, quiet hours, merged messages) are in [notifications.md](../../03-architecture/notifications.md).
+Announcements go to staff, not to students or parents (guardian contact is held for staff follow-up of absentees and is never used for announcements, FR-STU-007). Text must not hold student names or medical detail. Notification rules (no personal data in push and SMS, quiet hours, merged messages) are in [notifications.md](../../03-architecture/notifications.md).
 
 ## S-COM-01 Announcements list (Matangazo)
 
