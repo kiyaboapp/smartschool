@@ -5,7 +5,7 @@ How the product is shown to be correct, safe and fast enough, and how risks are 
 | File | Contents |
 |------|----------|
 | [test-strategy.md](test-strategy.md) | Test levels, tools, tenant and role tests, state machines, offline and sync, accessibility, PDF, data, exit criteria |
-| [acceptance-test-catalogue.md](acceptance-test-catalogue.md) | 106 acceptance tests (AT-001 to AT-059 reused, AT-060 to AT-086 and AT-101 to AT-120 added) with requirement links, steps, expected result and automation level. Coverage of every Must requirement |
+| [acceptance-test-catalogue.md](acceptance-test-catalogue.md) | 114 acceptance tests (AT-001 to AT-059 reused, AT-060 to AT-094 and AT-101 to AT-120 added) with requirement links, steps, expected result and automation level. Coverage of every Must requirement |
 | [performance-test-plan.md](performance-test-plan.md) | Reference device, network profile, budgets with arithmetic, client and server scenarios, load test |
 | [security-review-checklist.md](security-review-checklist.md) | Pre-release checklist, definer register review, penetration test scope |
 | [data-protection-checklist-and-dpia.md](data-protection-checklist-and-dpia.md) | Privacy duties checklist and a data protection impact assessment outline, with lawyer items |
@@ -15,7 +15,7 @@ How the product is shown to be correct, safe and fast enough, and how risks are 
 
 | Evidence | Status |
 |----------|--------|
-| Draft schema and 373 database checks ([rls-tests.sql](../04-data/rls-tests.sql)) | Ran on PostgreSQL 19.0 with a Supabase stub. Four deliberate mutations were caught |
+| Draft schema and 468 database checks ([rls-tests.sql](../04-data/rls-tests.sql)) | Ran on PostgreSQL 19.0 with a Supabase stub. Deliberate mutations were caught (first four, then thirteen after the review of the first version, see [04-data README](../04-data/README.md) section 3) |
 | Mermaid diagrams and relative links | Validated by scripts |
 | Anything on a real Supabase project, real browsers, real phones, real networks | **Not done.** No code exists. Every item in the catalogue marked E2E, Measured, Drill or Manual is still to be built |
 | Legal facts | Only those in [legal-checklist.md](../06-delivery/legal-checklist.md) section 1 |

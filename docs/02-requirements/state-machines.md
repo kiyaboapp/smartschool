@@ -11,7 +11,7 @@ Common guard **G-ELIG(level)**: the reviewer holds the role for the level and th
 stateDiagram-v2
     [*] --> Draft : open form by class_teacher
     Draft --> Draft : mark students by class_teacher
-    Draft --> Submitted : submit [all students marked] by class_teacher
+    Draft --> Submitted : submit [marks equal the roll of the day] by class_teacher
     Submitted --> Approved : approve [G-NSR and G-ELIG] by reviewer
     Submitted --> Returned : return [reason required and G-ELIG] by reviewer
     Returned --> Submitted : resubmit [changes saved] by class_teacher
@@ -19,12 +19,13 @@ stateDiagram-v2
     Revising --> Approved : approve revision [G-NSR and G-ELIG] by reviewer
     Revising --> Approved : reject revision [reason required and G-ELIG] by reviewer
     Revising --> Approved : withdraw revision by class_teacher
-    Approved --> [*]
 ```
 
 Notes:
 - The **reviewer** is `senior_discipline`, falling back per [section 5](#5-fallback-approver-design).
-- "All students marked" means every student on the stream roll has exactly one status: present, truant, permitted or sick. Totals are derived, so a mismatch between names and counts cannot be saved (BR-006).
+- "Marks equal the roll" means the set holds exactly one status (present, truant, permitted or sick) for every student on the stream roll of that day, no more and no fewer. Totals are derived, so a mismatch between names and counts cannot be saved (BR-006).
+- **Default present.** Opening the form writes a `present` mark for every student on the roll (FR-ATT-001), so "every student has a mark" is true from the start and cannot be the protection against a skipped student. What the server checks at submission is that the set still equals the roll (a student enrolled or moved after the form opened makes it false, error `marks_do_not_match_roll`, test T3.24). The only prompt is "All 42 present?" when nobody is absent. A teacher who changes two marks and leaves the others at the default gets no prompt. That is an accepted trade-off: the default is the common case, a forced step per name would cost minutes a day in a 60-student form, and the reviewer and the absentee list catch an implausible day. A "reviewed names" step stays an option if the pilot shows silent defaults (OQ-044).
+- `Approved` is not a final state: a correction starts a revision. The record stays until the retention job archives it (ADR-0011).
 - `Revising` keeps the last approved figures effective in reports until the revision is approved (BR-009). Reports show a "revision pending" badge. A rejected or withdrawn revision leaves the approved figures in force and the rejected marks stay as history (added with the data model, see [state-diagrams-reference.md](../04-data/state-diagrams-reference.md)).
 - There is no stored state "Not entered". See section 6.
 
@@ -41,7 +42,6 @@ stateDiagram-v2
     Revising --> Approved : approve revision [G-NSR and G-ELIG] by reviewer
     Revising --> Approved : reject revision [reason required and G-ELIG] by reviewer
     Revising --> Approved : withdraw revision by author
-    Approved --> [*]
 ```
 
 - **Author** is `subject_teacher` or `assistant_academic`, subject to `lesson_entry_mode`. `teacher_id` (who taught) and `entered_by` (who keyed) are stored separately.
@@ -60,10 +60,9 @@ stateDiagram-v2
     Returned --> Submitted : resubmit by author
     Approved --> Superseded : replace with new version by author
     Superseded --> [*]
-    Approved --> [*]
 ```
 
-- `Superseded` means a newer version went through approval. The old file is kept.
+- `Superseded` means a newer version went through approval. The old file is kept. `Approved` is not final (it can be superseded) and `Superseded` is the only end state.
 - In the source, "file is optional" for plan flags. Here a document row may exist as a **flag only** (for example "plan exists on paper in the academic office"). Such a row is `Approved` only by `chief_academic` and is shown as "Paper only" in reports.
 
 ## 4. Missed-lesson follow-up and compensation
@@ -74,15 +73,19 @@ Created by the system when a lesson record with outcome `not_taught` is approved
 stateDiagram-v2
     [*] --> Recorded : lesson record approved as not_taught by system
     Recorded --> ExplanationReceived : record explanation verbal or letter by assistant_academic or deputy_head or head_teacher
-    Recorded --> Waived : waive [valid reason and chief_academic and deputy_head both agree] by chief_academic
+    Recorded --> Waived : waive [valid reason and two parties and neither is the teacher] by chief_academic or deputy_head
     ExplanationReceived --> Promised : record promise [date and time in the future] by assistant_academic
-    ExplanationReceived --> Waived : waive [valid reason and both agree] by chief_academic
+    ExplanationReceived --> Waived : waive [valid reason and two parties and neither is the teacher] by chief_academic or deputy_head
     Promised --> Promised : reschedule [history kept and count limited to 2] by assistant_academic
     Promised --> Overdue : promised time passed without report by system
     Overdue --> Promised : reschedule [new date in the future] by assistant_academic
     Promised --> MakeupReported : report make-up lesson given by subject_teacher
     Overdue --> MakeupReported : report make-up lesson given by subject_teacher
-    MakeupReported --> Compensated : confirm [date and time match a real record and G-NSR] by chief_academic or deputy_head or assistant_academic
+    MakeupReported --> Compensated : confirm [approved make-up record and G-NSR and role rule] by chief_academic or deputy_head or assistant_academic
+    Promised --> Compensated : confirm without report [reason required and teacher has no working account and approved make-up record] by chief_academic or deputy_head
+    Promised --> Waived : waive [valid reason and two parties and neither is the teacher] by chief_academic or deputy_head
+    Overdue --> Waived : waive [same rule] by chief_academic or deputy_head
+    MakeupReported --> Waived : waive [same rule] by chief_academic or deputy_head
     MakeupReported --> Promised : reject report [reason required] by chief_academic
     Compensated --> Closed : head comment and close by head_teacher
     Waived --> Closed : head comment and close by head_teacher
@@ -91,7 +94,9 @@ stateDiagram-v2
 
 Rules tied to this diagram:
 - "Overdue" is a **derived** state. It is computed from the promised time and the clock in the school timezone. The stored value stays `Promised`. Overdue items drive the red alert (FR-FUP-007).
-- Confirmation by `assistant_academic` is allowed only after the teacher's own report exists (second-party rule). `chief_academic` may confirm alone when the teacher has no working account, with a reason (BR-020).
+- Confirmation by `assistant_academic` is allowed only after the teacher's own report exists (second-party rule). `chief_academic` or `deputy_head` may confirm without a report when the teacher has no working account, with a reason and an approved make-up record (BR-020, edge `Promised` to `Compensated`). The case is flagged "confirmed without teacher report".
+- `deputy_head` confirms only when no `chief_academic` is available: no holder other than the teacher concerned, or every holder has declared unavailability for lessons (FR-USR-006). Otherwise the function answers `chief_available`.
+- **Waiver is the exit for a teacher who has left.** It is allowed from `Recorded`, `ExplanationReceived`, `Promised`, `Overdue` and `MakeupReported`. It needs a reason and two parties with different roles and different people (`chief_academic` and `deputy_head`, in either order), and neither may be the teacher concerned (G-NSR). `Compensated` is kept for a real make-up lesson, so the "delivered including make-up" measure is never inflated by a case that was in fact waived (test T20.6 to T20.9).
 - A make-up lesson must itself be a recorded period (a free timetable slot or an extra period) so it appears in the teacher's taught hours.
 - The original period stays `not_taught` forever. See the display rule in section 6.
 - Limit of 2 reschedules is a default school setting, beyond it `deputy_head` must approve.
@@ -102,22 +107,31 @@ Goal: an item must never be stuck because a reviewer is absent, and the mechanis
 
 ```mermaid
 flowchart TD
-    S["Item submitted"] --> L1{"Level 1 reviewer available?"}
-    L1 -->|"holds role and is not author and is not on delegation"| R1["Level 1 reviews"]
-    L1 -->|"delegated, excluded or vacant"| L2
-    R1 --> D1{"Decision"}
+    S["Item submitted, clock starts"] --> R1["Level 1 may review at once"]
+    R1 --> D1{"Decision made?"}
     D1 -->|"approve or return"| Done["Item Approved or Returned"]
-    D1 -->|"no action before SLA 1"| L2{"Level 2 eligible?"}
-    L2 -->|"yes"| R2["Level 2 reviews"]
-    R2 --> Done
-    L2 -->|"no action before SLA 2"| L3{"Level 3 eligible?"}
-    L3 -->|"yes"| R3["Level 3 reviews"]
-    R3 --> Done
-    L3 -->|"no action before SLA 3"| L4{"Level 4 override?"}
-    L4 -->|"head_teacher with comment"| R4["Override approval, flagged"]
+    D1 -->|"not yet"| C2{"Level 2 eligible? delegation, exclusion, vacancy or level 2 deadline"}
+    C2 -->|"not eligible"| W2["Level 2 cannot act yet, item stays open to level 1"]
+    W2 --> D1
+    C2 -->|"eligible"| R2["Level 2 may review as well"]
+    R2 --> D2{"Decision made?"}
+    D2 -->|"approve or return"| Done
+    D2 -->|"not yet"| C3{"Level 3 exists and is eligible? same four tests, level 3 deadline"}
+    C3 -->|"exists but not eligible"| W3["Level 3 cannot act yet"]
+    W3 --> D2
+    C3 -->|"eligible"| R3["Level 3 may review as well"]
+    R3 --> D3{"Decision made?"}
+    D3 -->|"approve or return"| Done
+    D3 -->|"not yet"| C4{"Level 4 exists and is eligible? level 4 deadline"}
+    C4 -->|"exists but not eligible"| W4["Level 4 cannot act yet"]
+    W4 --> D3
+    C4 -->|"eligible"| R4["head_teacher with comment: override approval, flagged"]
     R4 --> Done
-    L4 -->|"no such holder"| A["Alert school_admin"]
+    C3 -->|"record type has no level 3"| A["Alert school_admin"]
+    C4 -->|"record type has no level 4"| A
 ```
+
+The drawing shows the longest chain. A record type has only the levels of [roles-and-permissions.md section 6](roles-and-permissions.md#6-approval-chains-and-the-fallback-approver-design): attendance four, lessons and documents three (level 3 is the head override), staff attendance two (level 2 is `head_teacher`, not an override). A level that does not exist for the type leads to the alert. Each "deadline" is the deadline of that level in the table below, counted from submission, and a level that is eligible by delegation, exclusion or vacancy does not wait for it.
 
 Eligibility conditions for a level above 1, any one is enough:
 
@@ -128,10 +142,19 @@ Eligibility conditions for a level above 1, any one is enough:
 | Exclusion | Previous-level holder is the author or the teacher concerned | `system` from the data | No |
 | Vacancy | No active assignment for the previous-level role | `system` | No |
 
-Defaults: attendance level 2 after 3 school hours, level 3 after 1 school day, level 4 after 2 school days. Lessons and documents: level 2 after 1 school day, level 3 after 2 school days. The "school day" calendar excludes holidays. Defaults are school settings.
+**Deadlines (one rule, counted from submission in school time).** A school hour is a minute of a school day between `day_start` and `day_end` (default 07:30 to 15:30, so **one school day is 8 school hours**). A school day is a date inside a term, not a holiday, whose weekday is in the school's `working_days` (default Monday to Friday, a Saturday school adds 6). Time outside school hours and on non-school days does not count. The clock starts at submission and is not restarted at each level.
+
+| Record type | Level 2 opens after | Level 3 opens after | Level 4 opens after | Stored (school hours) |
+|-------------|---------------------|---------------------|---------------------|-----------------------|
+| Student attendance | 3 school hours | 1 school day | 2 school days | 3, 8, 16 |
+| Lesson record, teaching document | 1 school day | 2 school days | none | 8, 16 |
+| Staff attendance | 1 school day (`head_teacher`) | none | none | 8 |
+
+A Friday 14:00 attendance submission (default hours) opens level 2 on Monday 09:00, level 3 on Monday 14:00 and level 4 on Tuesday 14:00, and never on Saturday or Sunday (tests T18.1 to T18.3, T18.14 to T18.18). A school changes a deadline with `school_settings.sla_hours_override`, in school hours. If the opening hours change, the overrides are reviewed with them. Past the last term with a calendar the remaining time counts as elapsed time, so the function always ends. The staff attendance deadline existed only in SQL before and is stated here (OQ-026 is resolved by this rule).
 
 Anti-patterns removed from the source:
-- **Absence derived from staff attendance entered by the replaced approver.** Attendance of the discipline masters is now entered by the other discipline master, or by `deputy_head`, and is informational only.
+- **Absence derived from staff attendance entered by the replaced approver.** Attendance of a discipline master is entered by the other discipline master, or by `deputy_head` (the policy lets the deputy enter rows for discipline masters only, and a school with one discipline master needs no one else). It is informational only. A row entered by the deputy excludes the deputy from reviewing it, so it goes to level 2 (`head_teacher`) at once if no other `deputy_head` exists (tests T10.15 to T10.20).
+- **Blind last-resort approval.** The head is the override at the last level but reads approved data only (rule 4 of the roles file). The schema therefore lets the head read an item under review from the moment it is eligible for the head (`private.can_review_now`), not earlier, so the override decision is informed and the comment is not the only evidence (tests T6.13a, T6.15a, T10.19).
 - **Auto-approval when the Chief enters.** Replaced by exclusion, which routes to `deputy_head`.
 - **Unordered choice between fallbacks.** The order is fixed per record type, so two people do not approve the same item. Approval is a compare-and-set: the first valid decision wins and the other reviewer sees "already reviewed".
 
@@ -147,9 +170,11 @@ The status of a period is **derived** from the lesson record (if any), the calen
 | Pending review | Inasubiri | Submitted, waiting for a reviewer | Not yet | Listed only when pending longer than the SLA |
 | Returned | Imerudishwa | Reviewer returned it with a reason | No | Yes |
 | Taught | Imefundishwa | Approved, outcome `taught` | Yes | No |
-| Not taught | Haikufundishwa | Approved, outcome `not_taught`, follow-up is `Recorded`, `ExplanationReceived`, `Promised` or `Waived` | No | Yes, with the follow-up state |
+| Not taught | Haikufundishwa | Approved, outcome `not_taught`, follow-up is `Recorded`, `ExplanationReceived` or `Promised` with the promised time still ahead | No | Yes, with the follow-up state |
+| Not taught, make-up reported | Haikufundishwa, fidia imeripotiwa | Follow-up is `MakeupReported`, waiting for confirmation | No | Yes, until confirmed |
 | Not taught, overdue | Haikufundishwa, imechelewa | Follow-up is `Promised` and the promised time has passed | No | Yes, red |
-| Not taught, compensated | Haikufundishwa, imefidiwa | Follow-up is `Compensated` or `Closed` after compensation | No on the original day. Yes in the "delivered including make-up" measure | No |
+| Not taught, compensated | Haikufundishwa, imefidiwa | Follow-up is `Compensated`, or `Closed` after compensation | No on the original day. Yes in the "delivered including make-up" measure | No |
+| Not taught, waived | Haikufundishwa, imesamehewa | Follow-up is `Waived`, or `Closed` after a waiver (two parties agreed, for example the teacher left) | No. Not in the "delivered including make-up" measure either | Yes while `Waived` and not yet closed, no after `Closed` |
 | Holiday or no school | Likizo | Calendar says no school | Not applicable | No |
 
 Rules:
@@ -158,4 +183,4 @@ Rules:
 3. **Pending is not Taught.** Head and leadership figures use approved records only (FR-RPT-008).
 4. The evening report (FR-RPT-001) lists Not entered, Draft, Returned, long-Pending, Not taught (open) and Overdue items, grouped by teacher.
 
-The same pattern applies to attendance: a stream with no record for a school day is "Not entered" (Haijajazwa), never "zero absent".
+These are **12** display statuses for a period. The same pattern applies to attendance: a stream with no record for a school day is "Not entered" (Haijajazwa), never "zero absent".

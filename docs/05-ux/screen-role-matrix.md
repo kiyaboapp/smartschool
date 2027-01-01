@@ -65,7 +65,7 @@ Letters: C create, R read, U update, D delete (soft), S submit, A approve or ret
 | [S-ATT-02](screens/attendance.md#s-att-02-attendance-status-and-correction-request-hali-na-marekebisho) | Attendance status and correction request | - | - | R | R | - | - | R | R | - | RUS | - | - |
 | [S-ATT-03](screens/attendance.md#s-att-03-submission-status-by-stream-hali-ya-mahudhurio) | Submission status by stream | - | R | R | R | R | R | R | R | R | - | - | - |
 | [S-ATT-04](screens/attendance.md#s-att-04-absent-students-and-discipline-follow-up-wanafunzi-wasiohudhuria) | Absent students and discipline follow-up | - | - | R | R | - | - | CRU | CRU | - | R | - | - |
-| [S-ATT-05](screens/attendance.md#s-att-05-staff-attendance-entry-mahudhurio-ya-walimu) | Staff attendance entry | - | - | R | R | R | R | CUS | CUS | - | - | - | - |
+| [S-ATT-05](screens/attendance.md#s-att-05-staff-attendance-entry-mahudhurio-ya-walimu) | Staff attendance entry | - | R | R | CUS | R | R | CUS | CUS | - | - | - | - |
 | [S-ATT-06](screens/attendance.md#s-att-06-staff-attendance-review-ukaguzi-wa-mahudhurio-ya-walimu) | Staff attendance review | - | - | RA | RA | R | R | R | R | - | - | - | - |
 | [S-ATT-07](screens/attendance.md#s-att-07-stream-attendance-history-historia-ya-mahudhurio) | Stream attendance history | - | - | R | R | - | - | R | R | - | R | - | - |
 | [S-LES-01](screens/lessons.md#s-les-01-todays-lessons-vipindi-vya-leo) | Today's lessons | - | - | - | R | R | CRUS | - | - | - | R | CRUS | - |
@@ -121,7 +121,7 @@ Letters: C create, R read, U update, D delete (soft), S submit, A approve or ret
 | [S-SET-05](screens/audit-and-settings.md#s-set-05-school-settings-mipangilio-ya-shule) | School settings | - | RU | R | R | - | - | - | - | - | - | - | - |
 | [S-SET-06](screens/audit-and-settings.md#s-set-06-privacy-notice-and-data-requests-faragha-na-maombi-ya-data) | Privacy notice and data requests | - | RX | R | R | R | R | R | R | R | R | R | R |
 | [S-SET-07](screens/audit-and-settings.md#s-set-07-data-export-and-deletion-request-hamisha-na-ombi-la-kufuta) | Data export and deletion request | - | RX | R | - | - | - | - | - | - | - | - | - |
-| [S-SET-08](screens/audit-and-settings.md#s-set-08-support-access-grant-ruhusa-ya-msaada) | Support access grant | R | CRU | R | - | - | - | - | - | - | - | - | - |
+| [S-SET-08](screens/audit-and-settings.md#s-set-08-support-access-grant-ruhusa-ya-msaada) | Support access grant | R | CRU | RX | RX | - | - | - | - | - | - | - | - |
 
 ## How to check the matrix against the permission matrix
 

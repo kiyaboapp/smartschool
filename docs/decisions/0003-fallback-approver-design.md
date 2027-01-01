@@ -14,11 +14,11 @@ The source says the next approver may act "when the responsible person is absent
 Eligibility of a higher level never depends on a record that the replaced reviewer owes. A level above 1 may review an item when any one of these holds:
 
 1. **Delegation.** The reviewer declared unavailability in advance, or `deputy_head` or `head_teacher` declared them unavailable for a date.
-2. **Timeout.** The item has waited longer than the level's SLA (defaults: attendance 3 school hours, 1 school day, 2 school days for levels 2, 3, 4. Lessons and documents 1 and 2 school days for levels 2 and 3).
+2. **Timeout.** The item has waited longer than the level's SLA, counted in **school time** from submission: minutes between the opening and closing time of a school day (default 07:30 to 15:30, so a school day is 8 school hours), on the working days of the school, not on holidays. Defaults: attendance 3 school hours, 1 school day, 2 school days for levels 2, 3, 4. Lessons and documents 1 and 2 school days for levels 2 and 3. Staff attendance 1 school day for level 2. A Friday 14:00 submission does not reach the next level on Saturday (OQ-026, decided).
 3. **Exclusion.** The reviewer is the author or the teacher concerned (no self-review).
 4. **Vacancy.** Nobody holds the role. `school_admin` is alerted.
 
-Chains are fixed per record type (attendance: `senior_discipline`, `assistant_discipline`, `deputy_head`, `head_teacher`; lessons and documents: `chief_academic`, `deputy_head`, `head_teacher`). Level 4 is an override by `head_teacher` with a mandatory comment and a flag. Review is compare-and-set, so the first valid decision wins. Staff attendance is shown as context only.
+Chains are fixed per record type (attendance: `senior_discipline`, `assistant_discipline`, `deputy_head`, `head_teacher`; lessons and documents: `chief_academic`, `deputy_head`, `head_teacher`). Level 4 is an override by `head_teacher` with a mandatory comment and a flag. The head reads the item from the moment it is eligible for the head, so the override is informed (it is not a blind approval backed by a comment). Review is compare-and-set, so the first valid decision wins. Staff attendance is shown as context only.
 
 ## Consequences
 

@@ -60,7 +60,7 @@ The first plan named `system-context.md`, `tech-stack.md`, `components.md`, `aut
 | File | Status | Purpose |
 |------|--------|---------|
 | [04-data/README.md](04-data/README.md) | Done | Data section overview, conventions, what was validated and how, decisions that differ from earlier pages, known gaps. |
-| [04-data/er-overview.md](04-data/er-overview.md) | Done | All 44 tables and their foreign keys, domain index. |
+| [04-data/er-overview.md](04-data/er-overview.md) | Done | All 45 tables and their foreign keys, domain index. |
 | [04-data/er-tenancy-identity.md](04-data/er-tenancy-identity.md) | Done | Schools, people, memberships, role assignments, delegations, support grants. |
 | [04-data/er-academic-structure.md](04-data/er-academic-structure.md) | Done | Years, terms, levels, streams, syllabus, timetable, holidays, duty roster. |
 | [04-data/er-students-enrolment.md](04-data/er-students-enrolment.md) | Done | Students and enrolment history. |
@@ -75,7 +75,7 @@ The first plan named `system-context.md`, `tech-stack.md`, `components.md`, `aut
 | [04-data/retention-and-archive.md](04-data/retention-and-archive.md) | Done | Retention per table, archive job, deletion, exit, what is not built yet. |
 | [04-data/migration-strategy.md](04-data/migration-strategy.md) | Done | Tooling, versioning, expand and contract, rollback, seeding, import from the source schema. |
 | [04-data/schema.draft.sql](04-data/schema.draft.sql) | Done | One ordered draft schema. Ran on PostgreSQL 19.0 with a Supabase stub. |
-| [04-data/rls-tests.sql](04-data/rls-tests.sql) | Done | 373 checks: tenant isolation, roles, state machines, fallback approvers, storage, audit. All passed. |
+| [04-data/rls-tests.sql](04-data/rls-tests.sql) | Done | 468 checks: tenant isolation, roles, state machines, fallback approvers, school-time deadlines, support grants, storage, audit. All passed. |
 
 The first plan named `data-model.md`, `retention-and-privacy.md` and `migrations.md`. Their content is in the ER files, `retention-and-archive.md` and `migration-strategy.md`.
 
@@ -113,7 +113,7 @@ The first plan named `wireframes-auth-and-admin.md`, `wireframes-attendance.md`,
 | [06-delivery/README.md](06-delivery/README.md) | Done | Delivery overview, plan in one picture, decisions needed. |
 | [06-delivery/development-process.md](06-delivery/development-process.md) | Done | Team roles, branches, reviews, migration rules, definition of done (13 checks), keeping documents true. |
 | [06-delivery/environments-and-ci.md](06-delivery/environments-and-ci.md) | Done | Local, development, staging, production. CI pipeline, secrets, rollback, Android build and Play fee. |
-| [06-delivery/estimates.md](06-delivery/estimates.md) | Done | Bottom-up estimate of 28 work packages with ranges, test of the source's 20-week claim, delivery slices, options, backlog of 18 epics. |
+| [06-delivery/estimates.md](06-delivery/estimates.md) | Done | Bottom-up estimate of 29 work packages with ranges, test of the source's 20-week claim, delivery slices, options, backlog of 18 epics. |
 | [06-delivery/pilot-plan.md](06-delivery/pilot-plan.md) | Done | Pilot preconditions (Gate 1), stages A to C, measures, exit criteria (Gate 2), risks. |
 | [06-delivery/training-and-onboarding.md](06-delivery/training-and-onboarding.md) | Done | Training per role, materials, schedule, support model, measures. |
 | [06-delivery/legal-checklist.md](06-delivery/legal-checklist.md) | Done | What was verified from PDPC pages, what could not be verified, 24 checklist items, questions for the lawyer. |
@@ -125,7 +125,7 @@ The first plan named `roadmap.md`, `work-breakdown.md`, `backlog.md`, `definitio
 | File | Status | Purpose |
 |------|--------|---------|
 | [07-quality/README.md](07-quality/README.md) | Done | Quality overview, what is proven and what is not, gates. |
-| [07-quality/acceptance-test-catalogue.md](07-quality/acceptance-test-catalogue.md) | Done | 106 acceptance tests with level and evidence. AT-001 to AT-059 reused, AT-060 to AT-086 and AT-101 to AT-120 added. Coverage of all 75 Must requirements. |
+| [07-quality/acceptance-test-catalogue.md](07-quality/acceptance-test-catalogue.md) | Done | 114 acceptance tests with level and evidence. AT-001 to AT-059 reused, AT-060 to AT-094 and AT-101 to AT-120 added. Coverage of all 75 Must requirements. |
 | [07-quality/test-strategy.md](07-quality/test-strategy.md) | Done | Levels, tenant and role tests, state machines, mutation checks, offline, accessibility, PDF, data, defect severity. |
 | [07-quality/performance-test-plan.md](07-quality/performance-test-plan.md) | Done | Reference device and network, budgets with arithmetic, client and server scenarios, load test. |
 | [07-quality/security-review-checklist.md](07-quality/security-review-checklist.md) | Done | Pre-release checklist by layer, definer register review, penetration test scope. |

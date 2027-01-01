@@ -251,7 +251,7 @@ Kiswahili:
 ## S-SET-08 Support access grant (Ruhusa ya msaada)
 
 **Release:** R2.  
-**Roles:** `school_admin` CRU; `head_teacher` R; `platform_admin` R  
+**Roles:** `school_admin` CRU (issue, revoke); `head_teacher` and `deputy_head` R, X (confirm); `platform_admin` R (own grants)  
 **FR:** FR-SCH-005, FR-AUD-001, NFR-SEC-002, OQ-030
 
 ```text
@@ -259,19 +259,22 @@ Kiswahili:
 | Support access                         |
 +----------------------------------------+
 | Allow the SmartSchool support team to  |
-| look at your school's data to fix a    |
-| problem.                               |
+| look at the set-up of your school.     |
+| They never see student names, marks    |
+| or staff records.                      |
 |                                        |
 | Person   [ support@operator      v ]   |
-| Access   (o) Read only  ( ) Read + fix |
-| Expires  [ 7 days v ]  (max 14)        |
+| Tables   [x] Classes and timetable     |
+|          [x] Attendance counts         |
+| Expires  [ 7 days v ]  (max 7)         |
 | Reason * [ Report numbers differ   ]   |
 |                                        |
 | Active grants                          |
-|  Ali (support)  read only  5 days left |
+|  Ali (support)  5 days left            |
+|  Waiting for head or deputy: [CONFIRM] |
 |                        [ REVOKE ]      |
 | [ CANCEL ]             [ GRANT ]       |
 +----------------------------------------+
 ```
 
-**Fields:** grantee, read-only flag, expiry, reason, active grants. **Validations:** expiry is required and at most 7 days (FR-SCH-005, the same limit as the `support_grants` check in the draft schema), a reason is required, read-only is the default. A longer need is met by a new grant (OQ-030). **Actions:** grant, revoke at any time. Grants and every access under a grant are logged (`support.granted`, `support.revoked`, FR-AUD-001). A `platform_admin` has no access without a grant (FR-SCH-005).
+**Fields:** grantee (platform staff only), tables (a fixed list of structure tables and attendance counts, never student, mark, staff or lesson tables), expiry, reason, active grants with their confirmation state. **Validations:** expiry is required and at most 7 days (FR-SCH-005, the same limit as the `support_grants` check in the draft schema), a reason is required, access is always read only. The grant has no effect until `head_teacher` or `deputy_head` (a different person from the issuer) presses Confirm. A longer need is met by a new grant (OQ-030). **Actions:** grant, confirm, revoke at any time. Grants, confirmations and every access under a grant are logged (`support.granted`, `support.confirmed`, `support.revoked`, FR-AUD-001). A `platform_admin` has no access without a confirmed grant (FR-SCH-005).

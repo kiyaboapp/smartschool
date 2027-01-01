@@ -61,7 +61,9 @@ The token contributes only the user id (`sub`) and the authenticator assurance l
 | `has_role(school, role, scope...)` | boolean | True if an active assignment exists whose validity dates cover the **school's today** and whose scope matches. Delegations count only for the record types named (BR-031) |
 | `is_class_teacher_of(stream)` | boolean | Assignment scope check (BR-007) |
 | `teaches_slot(slot, date)` | boolean | Timetabled teacher or cover teacher (BR-007, FR-LES-011) |
-| `school_today(school)` | date | `now()` in the school time zone ([ADR-0014](../decisions/0014-time-zone-handling.md)) |
+| `my_school_today(school)` | date | `now()` in the school time zone ([ADR-0014](../decisions/0014-time-zone-handling.md)), only for a school the caller belongs to. The unguarded `school_today(school)` exists for definer code and is **not** granted to users (it would answer for any school id) |
+| `can_review_now(school, type, excluded, submitted_at)` | boolean | True if the caller is an eligible reviewer of the item at this moment. Used by the head teacher's read policies so that the override is informed ([roles-and-permissions.md](../02-requirements/roles-and-permissions.md) rule 4) |
+| `school_deadline(school, from, minutes)` | timestamptz | Internal. Adds school minutes (school days, opening hours) to an instant. Not granted to users |
 | `review_level_for(record, at_time)` | integer level or null | Pure function of stored data. See [section 5](#5-the-review-function) |
 | `aal_ok(required)` | boolean | True if the session assurance meets the need |
 
@@ -128,7 +130,7 @@ flowchart TD
 Key points:
 - **No edit path.** The function takes a decision and a reason. It has no parameters for figures, topics or names (BR-005). The reviewer cannot change data, because the function has nothing to change it with.
 - **Compare and set.** `update ... where id = $1 and status = 'submitted' and revision_no = $2` and check the row count. The first valid review wins (BR-029).
-- **Eligibility is computed, not stored.** `review_level_for` takes the record and the current time and returns the lowest level that may act, from four inputs only: delegations, timeout since `submitted_at` (in school hours and school days), exclusion of the author or teacher concerned, vacancy. Staff attendance is **not** an input (BR-028, FR-STF-005). Because it is a pure function it needs no scheduled job to "escalate" and can be unit tested with fixed times. A scheduled job only sends the alert when a deadline passes.
+- **Eligibility is computed, not stored.** `review_level_for` takes the record and the current time and returns the lowest level that may act, from four inputs only: delegations, timeout since `submitted_at` (counted in school time by `private.school_deadline`: school days from `working_days`, minutes between `day_start` and `day_end`, see [state-machines.md section 5](../02-requirements/state-machines.md#5-fallback-approver-design)), exclusion of the author or teacher concerned, vacancy. Staff attendance is **not** an input (BR-028, FR-STF-005). Because it is a pure function it needs no scheduled job to "escalate" and can be unit tested with fixed times. A scheduled job only sends the alert when a deadline passes.
 - **The level used and why** are stored in `review_events` (delegation, timeout, exclusion, vacant, override) and shown in audit (BR-030).
 - **Level 4 override** by `head_teacher` needs a comment of at least 10 characters and marks the event `override`.
 
@@ -143,13 +145,15 @@ A `security definer` function runs with the rights of its owner, which bypass RL
 | 3 | First statement checks tenant and role, and stops with an error if it fails | A definer that skips RLS must redo the checks |
 | 4 | No dynamic SQL built by string concatenation. If unavoidable, use `format` with `%I` and `%L` | SQL injection inside an all-powerful function |
 | 5 | `revoke execute on function ... from public` (and from `anon`), then `grant execute ... to authenticated` only for functions meant to be called | New functions are executable by `public` by default |
-| 6 | Helper functions used in policies live in `private`, which is not exposed through the gateway | A helper that is reachable by URL becomes an oracle ("does this user hold this role?") |
+| 6 | Helper functions used in policies live in `private`, which is not exposed through the gateway. `authenticated` may execute **only** an allow-list of private helpers, and each of them either keys on `auth.uid()` or checks the school id against the caller's schools. A helper that takes a school id and does not check it (`roll_on`, `school_today`, `is_school_day`, `school_deadline`, `role_holders`, `review_eligibility`) is not granted, because an exposed `private` schema would otherwise let a user of school B read the roll of school A | A helper that is reachable by URL becomes an oracle ("does this user hold this role?"). Not exposing the schema is the first defence, the allow-list is the second |
 | 7 | Definer functions return only what the matrix allows the caller to see. They do not `select *` from a table the caller could not read | A definer can leak columns that RLS would hide |
 | 8 | The function owner is a dedicated non-login role without `bypassrls` where possible. Otherwise `force row level security` on the tables and explicit owner policies | Limits damage if a function is exploited |
 | 9 | Each function has a test for the denied path, not only the allowed path | Authorization bugs are in the denied path |
 | 10 | Triggers that write audit rows are definers in `private` with the same rules | A trigger running as the user could not write an append-only log |
 
 **Register columns:** function name, schema, purpose, callers (roles), tables touched, reviewed on (date), test id. Stored as a table in the repository and checked by a CI lint: every `security definer` function in the migrations has an entry, an empty search path and a revoke from `public`.
+
+**The lint exists in the draft.** Section 22 of [schema.draft.sql](../04-data/schema.draft.sql) fails the migration if any function in `public` or `private` is executable by `anon` or `PUBLIC`, or if `authenticated` can execute a `private` function outside the allow-list of section 20. Tests T1.8, T1.14 to T1.18 and T2.9c to T2.9f pin it (including a probe that simulates a platform default granting execute to `anon`). Default privileges: on Supabase the platform adds schema-scoped defaults that grant execute on new functions to `anon` and `authenticated`. A global `alter default privileges ... revoke` does not cancel them, so the migration revokes them with the schema-scoped form for `public` and `private`, and the lint catches any function that still ends up executable. The register (who calls what, reviewed on) is still to be built. PostgREST exposes only the schemas configured for the API, and `private` must never be one of them (deployment check in the SQL checks stage of [environments-and-ci.md](../06-delivery/environments-and-ci.md)).
 
 ## 7. Platform administrator
 
@@ -158,7 +162,7 @@ A `security definer` function runs with the rights of its owner, which bypass RL
 | What is `platform_admin`? | A row in `platform_admins` (not a membership). Has no `school_id` |
 | What may it do? | Create a school and invite the first `school_admin`. Change school status (pilot, active, suspended, archived). Read platform metadata (school name, status, counts). FR-SCH-001, FR-SCH-005, FR-SCH-006 |
 | What may it not do? | Read school content. No RLS policy grants it rows in school tables |
-| Support access | A time-boxed grant issued by the school's `school_admin` (FR-SCH-005). The grant is a row in `support_grants` (school, grantee, read-only flag, expiry). Policies allow `select` for the grantee while the grant is valid. Grants cannot exceed 7 days. Every use is logged |
+| Support access | A time-boxed grant issued by the school's `school_admin` to platform staff (FR-SCH-005). The grant is a row in `support_grants` (school, grantee, read-only flag, **scopes**, expiry, **confirmation**). Three locks: the grantee must be in `platform_admins` (trigger, and again at read time with an aal2 session), the grant names tables (only structure tables and `attendance_summaries`, never students, marks, staff attendance, lesson records or memberships), and it has no effect until `head_teacher` or `deputy_head` confirms it (`confirm_support_grant`, a different person from the issuer). Policies allow `select` on the named tables only while the grant is valid. Grants cannot exceed 7 days. Issue, confirmation and revocation are audited. Tests T14 |
 | Privileged keys | The operator's database owner and the platform service key can read everything by nature of hosting. This is an operator trust issue handled by process: named people, key custody, break-glass use logged outside the database, and the data processing agreement (NFR-PRI-004). See [security-and-threat-model.md](security-and-threat-model.md) |
 | Two-factor | Mandatory (FR-AUT-005) |
 
@@ -169,7 +173,8 @@ A `security definer` function runs with the rights of its owner, which bypass RL
 - `scope_kind` is one of `school`, `stream`, `subject_in_stream`, `date_range` (roles table, column "Scope of an assignment").
 - An exclusion constraint prevents overlapping identical assignments (BR-003, merged).
 - A check rejects an assignment with no valid date range (FR-USR-007).
-- A trigger prevents removal of the last active `school_admin` (BR-008) and prevents non-admins from assigning roles to themselves.
+- A trigger prevents removal of the last active `school_admin` (BR-008). Only `school_admin` can insert assignments at all (policy), and the insert policy refuses an assignment for the caller's own membership, so a `school_admin` cannot grant themselves `deputy_head` or any other role (FR-USR-007, test T12.13a). Granting a reviewer role to anyone notifies `head_teacher`, `deputy_head` and the other `school_admin` holders and writes the audit row. The earlier text, "prevents non-admins from assigning roles to themselves", described a case the insert policy already made impossible and is removed.
+- Residual risk: two colluding `school_admin` holders, or one `school_admin` and a friend with an existing membership, can still grant a reviewer role. The alert and the audit row make it visible to leadership. A confirmation step for leadership roles would add latency at small schools and a bootstrap problem (no leader exists yet), so it is not in R1 (threat E1 in [security-and-threat-model.md](security-and-threat-model.md)).
 - `duty_teacher` assignments are generated from the duty roster rows, so the roster is the only source.
 - A deactivated membership has all assignments closed in the same transaction (FR-USR-009, BR-039).
 

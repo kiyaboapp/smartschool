@@ -199,7 +199,7 @@ Absentee names are shown only to these roles (matrix, "Absentee names"). The fol
 ## S-ATT-05 Staff attendance entry (Mahudhurio ya walimu)
 
 **Release:** R1.  
-**Roles:** `senior_discipline` CUS; `assistant_discipline` CUS; `deputy_head` R; `chief_academic` R; `assistant_academic` R; `head_teacher` R  
+**Roles:** `senior_discipline` CUS; `assistant_discipline` CUS; `deputy_head` CUS (discipline masters only); `chief_academic` R; `assistant_academic` R; `head_teacher` R; `school_admin` R (daily counts only)  
 **FR:** FR-STF-001, FR-STF-002, FR-STF-004, FR-STF-005, FR-SYN-001, BR-028
 
 ```text
@@ -223,6 +223,8 @@ Absentee names are shown only to these roles (matrix, "Absentee names"). The fol
 ```
 
 **Fields:** every active staff membership (FR-STF-004, no "teacher role" prerequisite), presence (present, late, absent), absence reason category when absent (sick, permitted, official duty, unexcused). **Validations:** a person cannot enter or change their own row, the row shows "locked" (FR-STF-002). Absent needs a reason category. The entry is informational and never decides who may review (FR-STF-005, BR-028). **Actions:** save draft, submit. Entry by one discipline master for the other is allowed, and `deputy_head` enters for both (roles section 6).
+
+**Who enters a discipline master.** A discipline master cannot enter their own row. The other discipline master or `deputy_head` enters it, so a school with one discipline master can still record it. The deputy sees the discipline masters only. `school_admin` opens a counts-only view (present, late, absent per day) and never sees names or absence reasons.
 
 ## S-ATT-06 Staff attendance review (Ukaguzi wa mahudhurio ya walimu)
 

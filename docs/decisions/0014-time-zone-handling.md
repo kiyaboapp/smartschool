@@ -22,7 +22,7 @@ Facts: Tanzania uses one zone, East Africa Time, UTC+03:00, with no daylight sav
 7. **Display.** Dates as day-month-year, 24-hour or AM/PM by user setting, week starts on Monday (NFR-USE-005). Formatting uses the browser's internationalisation API with the school zone, not manual offsets.
 8. **No daylight saving logic is written.** The design uses a zone database (not a fixed "+3") so that a change of law is handled by a database update. Tests include a date before and after the year end and a term that crosses a year boundary.
 9. **Scheduled jobs run in UTC** but compare against each school's local time (see the evening report tick in [notifications.md](../03-architecture/notifications.md)).
-10. **Calendar.** Academic years and terms are data with start and end dates (FR-ORG-001), holidays are rows, and a school day is a weekday inside a term and not a holiday (BR-011). A school setting may add Saturdays later (OQ-018).
+10. **Calendar.** Academic years and terms are data with start and end dates (FR-ORG-001), holidays are rows, and a school day is a date inside a term, not a holiday, whose weekday is in the school's `working_days` setting (default Monday to Friday, BR-011). A Saturday school sets the setting, no migration is needed (OQ-018). Review deadlines count school hours between `day_start` and `day_end` on those days (ADR-0003).
 
 ## Consequences
 

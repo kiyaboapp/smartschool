@@ -21,7 +21,7 @@ ID scheme: `BR-NNN`. A business rule is a constraint or policy the system enforc
 |----|------|-------------|
 | BR-009 | An approved record is immutable. A correction is a revision. The last approved version is effective until the revision is approved. Every version is kept. | Versioned table |
 | BR-010 | Attendance has exactly one record per stream per school day. Lesson records have exactly one live record per timetable period occurrence. | Unique constraint on a business key that includes the school |
-| BR-011 | Only school days are open for entry. A school day is inside the current term and not a holiday. | Check |
+| BR-011 | Only school days are open for entry. A school day is inside the current term, not a holiday, and a working day of the school (default Monday to Friday, a school setting). | Check |
 | BR-012 | Reason for absence or missed lesson is a category plus optional short note. No diagnosis or medical detail is stored or accepted. The UI warns when a note looks like a diagnosis (simple keyword list, advisory). | Schema and UI |
 | BR-013 | Each timetable period needs an outcome record. A period without one after its end time is "Not entered" (Haijajazwa). | Derived status |
 | BR-014 | "Not entered", "Not taught", "Pending" and "Compensated" are different states and must never be merged in reports or charts. | Report definitions |

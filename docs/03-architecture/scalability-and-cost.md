@@ -138,5 +138,5 @@ Unchanged from the requirements and listed here so that architecture choices can
 | Goal | Design |
 |------|--------|
 | 99.5 percent on school days 06:00 to 18:00 (NFR-AVA-001) | One provider region. No multi-region failover in R1 to R3. Probe from outside the provider. Maintenance outside school hours |
-| RPO 24 hours, RTO 1 school day (NFR-AVA-002) | Daily provider backup (paid plan) plus a weekly logical dump to storage the operator controls. Restore drill each term (NFR-AVA-003). The provider's backup does not include stored files, so files need their own copy |
+| RPO 24 hours, RTO 1 school day (NFR-AVA-002) | Daily provider backup (paid plan) plus a weekly logical dump to storage the operator controls. The provider's backup does not include stored files, so the buckets are copied **daily** (incremental) to the operator's storage, which gives files the same 24 hour recovery point. A failed provider backup triggers an on-demand dump (up to 48 hours until then). Restore drill each term (NFR-AVA-003). Detail: [backup-and-restore.md](../08-operations/backup-and-restore.md) |
 | Provider failure | Exit plan in [ADR-0005](../decisions/0005-tech-stack.md) and a paper fallback in the runbook. The attendance paper register remains in the pilot (OQ-016) |

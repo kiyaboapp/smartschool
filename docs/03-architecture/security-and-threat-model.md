@@ -92,7 +92,7 @@ Each row: threat, where it applies, the control in this design, and residual ris
 | I5 | Information disclosure | Personal data in logs, errors, URLs, notifications | Logs | Allow-listed logging, scrubbed monitoring, generic push text, no personal data in URLs ([audit-and-logging.md](audit-and-logging.md)) | Low to medium |
 | I6 | Information disclosure | Lost or shared phone exposes cached roll | Offline store | Only own streams, 14-day purge, sign-out wipe, revoke then wipe, screen lock guidance | Medium, accepted and documented |
 | I7 | Information disclosure | Signed URL shared onward | Files | 10 minute expiry, URL not logged | Low |
-| I8 | Information disclosure | Support or operator reads school data | Hosting | Contract (processor agreement), grants, audit, least-privilege access, key custody | Medium |
+| I8 | Information disclosure | Support or operator reads school data | Hosting | Contract (processor agreement), support grants limited to platform staff, named structure tables and approved counts, confirmed by a second leader, two-factor session (T14), audit, least-privilege access, key custody | Medium |
 | I9 | Information disclosure | Leak of privileged keys | Repository, build | Secret scanning in CI, keys only in the server function environment, no service key in the client bundle, rotation runbook | Low to medium |
 | I10 | Information disclosure | Error messages reveal whether an account exists | Sign-in and reset | Generic responses | Low |
 | I11 | Information disclosure | Data in transit to and from a non-Tanzanian region | Network and hosting | TLS 1.2 or higher, HSTS. Cross-border rules per [ADR-0006](../decisions/0006-hosting-and-data-residency.md) | Legal question, not technical |
@@ -102,7 +102,7 @@ Each row: threat, where it applies, the control in this design, and residual ris
 | D4 | Denial of service | Morning peak when all class teachers submit | Database | Load test (NFR-SCL-002), connection pooling, small transactions | Low to medium |
 | D5 | Denial of service | Loss of the hosting provider or region | Availability | Backups with restore drill each term, exit plan ([ADR-0005](../decisions/0005-tech-stack.md)), paper fallback in the runbook | Medium: single provider |
 | D6 | Denial of service | Locking all admins out (lost two-factor, suspended last admin) | Access | BR-008 last admin protection, recovery codes, platform admin recovery path | Low |
-| E1 | Elevation of privilege | Self-assigning a role | Roles | Only `school_admin` assigns roles, with check on self-assignment (FR-USR-007), audit | Low |
+| E1 | Elevation of privilege | Self-assigning a role, or a `school_admin` (often the office person) granting leadership roles | Roles | Only `school_admin` assigns roles. The insert policy refuses an assignment for the own membership (T12.13a). Granting a reviewer role alerts `head_teacher`, `deputy_head` and the other administrators and is audited. Two colluding administrators remain possible and are visible | Low to medium |
 | E2 | Elevation of privilege | Role removed but token still works | Sessions | Roles read live, not from token. Revoke sessions on suspend | Low |
 | E3 | Elevation of privilege | Definer function with mutable search path | Functions | Empty search path, schema-qualified names, lint | Low |
 | E4 | Elevation of privilege | Server function with service key trusted blindly | Edge functions | Verify caller and role in the database before any privileged call. Server functions are few and listed | Medium: review each |

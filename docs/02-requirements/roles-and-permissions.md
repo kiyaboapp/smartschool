@@ -53,17 +53,17 @@ Action codes: **C** create, **R** read, **U** update, **D** delete (soft), **S**
 |--------|:--:|:--:|:--:|:--:|:--:|:--:|:--:|:--:|:--:|:--:|:--:|
 | School profile, terms, holidays | CRU | R | R | R | R | R | R | R | R | R | R |
 | Staff accounts and memberships | CRUD | R | R | R (names only) | R (names only) | R (names only) | R (names only) | R (names only) | - | - | - |
-| Role assignments | CRUD | R | R | - | - | - | - | - | - | - | - |
+| Role assignments | CRUD, never for the own membership | R | R | - | - | - | - | - | - | - | - |
 | Classes, streams, subjects, topics | CRUD | R | R | CRUD | RU (topics) | R | R | R | R | R | R |
 | Student roll and enrolment | CRUD | R | R | R | R | R | R | - | stream CRU | R (names in own streams) | - |
 | Timetable (base) | CRU | R | R | CRU | R | R | R | R | R | own R | - |
 | Timetable cover and swaps (date-specific) | CRU | R | R | CRU | CRU (propose) | R | R | R | R | own R | - |
 | Duty roster | CRU | R | CRU | R | R | CRU | CRU | own R | R | R | - |
-| Student attendance | R (counts) | R approved only, X (override at level 4) | R all, A (fallback) | R (counts) | R (counts) | R, A | R, A (fallback) | R (counts) | stream R, C, U, S | - | - |
+| Student attendance | R (counts) | R approved, plus the set under review once it reaches the head's level, X (override at level 4) | R all, A (fallback) | R (counts) | R (counts) | R, A | R, A (fallback) | R (counts) | stream R, C, U, S | - | - |
 | Absentee names (attendance detail) | - | R approved only | R | - | - | R | R | - | stream R | - | - |
 | Absent-student follow-up (discipline) | - | R | R | - | - | CRU | CRU | - | stream R | - | - |
-| Staff attendance | R (counts) | R approved only, A (fallback) | R, A (fallback) | R | R | CRUS | CRUS | - | - | own R | - |
-| Lesson records | R | R approved only, X (override) | R, A (fallback) | R, A, and CRU, S (on behalf, only when the mode allows, never reviews own entry) | CRU, S (on behalf) | - | - | - | stream R | own CRU, S (when mode allows) | - |
+| Staff attendance | R (counts) | R approved, plus a submitted row once it reaches the head's level, A (fallback) | R, A (fallback), C and S for discipline masters only | R | R | CRUS | CRUS | - | - | own R | - |
+| Lesson records | R | R approved, plus an item under review once it reaches the head's level, X (override) | R, A (fallback) | R, A, and CRU, S (on behalf, only when the mode allows, never reviews own entry) | CRU, S (on behalf) | - | - | - | stream R | own CRU, S (when mode allows) | - |
 | Exercises | R | R | R | R | CRU | - | - | - | stream R | own CRU (when mode allows) | - |
 | Teaching documents (plans, schemes) | R | R, X (override) | R, A (fallback) | R, A, and CRU, S (on behalf, only when the mode allows, never reviews own entry) | CRU, S (on behalf) | - | - | - | - | own CRU, S (when mode allows) | - |
 | Missed-lesson follow-up | R | R, X (comment, close) | R, X (explanation, fallback confirm) | R, X (confirm, waive) | CRU, X (record explanation, propose promise, confirm with conditions) | - | - | - | - | own R, X (acknowledge promise, report make-up) | - |
@@ -76,22 +76,25 @@ Action codes: **C** create, **R** read, **U** update, **D** delete (soft), **S**
 
 Notes on entries marked X:
 
-- **head_teacher** override X (student attendance, lesson records, documents): the last-resort approval at the final fallback level. A written comment is required, the use is reported to `school_admin` and listed in the audit log (section 6, BR-030). It is not a routine right, and the head otherwise sees approved data only (rule 4).
+- **head_teacher** override X (student attendance, lesson records, documents): the last-resort approval at the final fallback level. A written comment is required, the use is reported to `school_admin` and listed in the audit log (section 6, BR-030). It is not a routine right, and the head otherwise sees approved data only (rule 4). To make the override informed, the head reads the item, and for attendance the submitted marks, from the moment the item is eligible for the head (delegation, exclusion, vacancy or the last deadline), and not before. A comment alone is never the only evidence (tests T6.13a, T6.15a).
 - **deputy_head** fallback A: approves or returns only when the item has reached the deputy's level by delegation, timeout, exclusion or vacancy (section 6). Documents follow the same chain as lesson records.
 - **chief_academic** on lesson records and documents: the chief may key a record for a teacher when `lesson_entry_mode` is `academic_office` or `both` (source behaviour, and the draft schema function `mode_allows_entry` allows it). The chief is then the author, so same-person exclusion (rule 2) sends the item to `deputy_head`. The matrix follows the draft schema and the screens, and the chain table in section 6 lists the chief as a possible author.
 - **Discipline masters** submit staff attendance (S) so that the record reaches `deputy_head`. Without S the chain in section 6 cannot start.
 - **head_teacher** in missed-lesson follow-up: add the Head comment and close the case (FR-FUP-006). In the emergency override (section 6) the head may also approve an item stuck at the last level.
-- **deputy_head** in missed-lesson follow-up: may record the teacher's explanation, and confirms compensation only when `chief_academic` is unavailable or is the teacher concerned.
+- **deputy_head** in missed-lesson follow-up: may record the teacher's explanation, and confirms compensation only when `chief_academic` is unavailable or is the teacher concerned (the schema refuses with `chief_available` otherwise, test T20.11). The deputy is also one of the two parties of a waiver.
+- **deputy_head** in staff attendance: enters and submits the attendance of a discipline master (a school with one discipline master has no other person who can). Because the deputy is then the author, the row goes to `head_teacher` at once if no other deputy exists.
+- **school_admin** in role assignments: may grant any role except to their own membership (the database refuses it, test T12.13a). A second `school_admin` does it, or the platform through school creation. Whenever a reviewer role (`head_teacher`, `deputy_head`, `chief_academic`, `assistant_academic`, `senior_discipline`, `assistant_discipline`) is granted, `head_teacher`, `deputy_head` and the other `school_admin` holders are notified and the audit log has the row. The split between system administration and leadership ([ADR-0002](../decisions/0002-canonical-role-model.md)) therefore holds against one insider. It does not hold against two colluding administrators, which is why the notification goes to leadership.
+- **school_admin** in staff attendance: reads approved counts per day (`staff_attendance_counts`) and no rows, because absence reasons are personal data.
 - **chief_academic** in missed-lesson follow-up: confirms compensation and may waive a make-up with a reason (waiver also needs `deputy_head` acknowledgement, FR-FUP-008).
 - **assistant_academic** in missed-lesson follow-up: records the reason, the explanation and the promise. May confirm a compensation only if the teacher has already reported the make-up in the system (the teacher report is the second party). This answers the source open questions "can the Assistant confirm alone?" (no) and "must the teacher confirm in the system?" (yes, unless the teacher has no working account, then the academic office records it with a reason and the case is flagged).
 - **subject_teacher**: acknowledges a promise in the system and reports the make-up lesson.
 
 ### Rules that cut across the matrix
 
-1. **Tenant boundary.** No role reads another school's data. `platform_admin` reads platform metadata only (school name, status, plan, counts), not content.
+1. **Tenant boundary.** No role reads another school's data. `platform_admin` reads platform metadata only (school name, status, plan, counts), not content. The one exception is a support grant: confirmed by `head_teacher` or `deputy_head` after the `school_admin` issued it, limited to named structure tables and approved attendance counts, read-only, at most 7 days, usable only in a two-factor session. It never reaches student names, marks, staff records or lesson records (FR-SCH-005, tests T14).
 2. **No self-review.** The person who entered a record, or is the teacher concerned, can never review it. The system routes it to the next eligible reviewer.
 3. **Reviewers cannot edit figures.** A reviewer accepts or returns with a written reason (BR-005). A returned record is edited by its author, and a new submission follows.
-4. **Head sees approved data.** `head_teacher` sees aggregate and approved records. Pending or returned items appear only as counts by status with no figures, so leadership cannot act on unreviewed numbers (test AT-004).
+4. **Head sees approved data.** `head_teacher` sees aggregate and approved records of student attendance, lesson records and staff attendance. Pending or returned items appear only as counts by status with no figures, so leadership cannot act on unreviewed numbers (test AT-004). The one exception is the last-resort duty: once an item is eligible for the head (it is the head's level by delegation, exclusion, vacancy or deadline), the head reads it, because an override without the evidence would be a blind approval. A lesson record that has a pending revision stays hidden from the head until it reaches the head's level (the pending text is unreviewed, AT-088). Teaching documents are not personal data of children and are visible to the head while under review.
 5. **Need to know for student names.** Absentee names are visible to the listed roles only. Reasons are categories (sick, permitted, truant). Medical detail is never stored (BR-012).
 6. **Assignment scope is enforced in the database**, not only in the UI (NFR-SEC-002).
 
@@ -100,7 +103,9 @@ Notes on entries marked X:
 | Setting | Values | Default | Effect |
 |---------|--------|---------|--------|
 | `lesson_entry_mode` | `teacher_self`, `academic_office`, `both` | `both` | Who may create lesson records and documents. `academic_office`: only `assistant_academic` and `chief_academic` (source behaviour). `teacher_self`: the subject teacher only, academic office may not key. `both`: either. The record stores `entered_by` and `teacher_id` separately. |
-| `escalation_sla_hours` | per record type | see section 6 | When the next fallback level becomes eligible without a declared absence. |
+| `sla_hours_override` | per record type and level, in school hours | see section 6 | When the next fallback level becomes eligible without a declared absence. Empty means the defaults of section 6. |
+| `working_days` | ISO weekdays | Monday to Friday (1 to 5) | Which weekdays are school days. A school with Saturday classes adds 6 (OQ-018). |
+| `day_start`, `day_end` | times | 07:30, 15:30 | Opening hours. A school hour is a minute between them on a school day. One school day is `day_end` minus `day_start`, 8 school hours by default. |
 | `backdate_days` | integer | 2 | How many school days late a routine record may still be entered without extra approval. |
 
 ## 6. Approval chains and the fallback approver design
@@ -118,7 +123,15 @@ Full design and rationale: [ADR-0003](../decisions/0003-fallback-approver-design
 A level becomes eligible to review an item in exactly one of four ways, none of which depends on data entered by the reviewer being replaced:
 
 1. **Delegation.** The person at the previous level records unavailability in advance (FR-USR-006) or the `deputy_head` or `head_teacher` declares them unavailable for a date. Eligible at once.
-2. **Timeout.** The item has been pending longer than the SLA: level 2 after 3 school hours, level 3 after 1 school day, level 4 after 2 school days (defaults, configurable).
+2. **Timeout.** The item has been pending longer than the SLA of the level, counted in school time from submission. The defaults are per record type (the chain table above shows how many levels each type has):
+
+   | Record type | Level 2 | Level 3 | Level 4 |
+   |-------------|---------|---------|---------|
+   | Student attendance | 3 school hours | 1 school day | 2 school days |
+   | Lesson record, teaching document | 1 school day | 2 school days | none |
+   | Staff attendance | 1 school day | none | none |
+
+   A school day is 8 school hours at the default opening hours. Time outside school hours and on non-school days does not count, so a Friday 14:00 submission does not reach level 3 on Saturday ([state-machines.md section 5](state-machines.md#5-fallback-approver-design), tests T18).
 3. **Same-person exclusion.** The reviewer at a level is the author or teacher concerned. The item skips to the next level immediately.
 4. **Vacant role.** Nobody holds the level's role. The item skips to the next level immediately and `school_admin` gets an alert.
 

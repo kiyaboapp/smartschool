@@ -9,7 +9,7 @@
 
 ### What the provider offers (verified)
 
-The Supabase regions page ([source](https://supabase.com/docs/guides/platform/regions), retrieved 2027-01-01, confidence High) lists these project regions:
+The Supabase regions page ([source](https://supabase.com/docs/guides/platform/regions), retrieved 2027-01-01 and fetched a second time in a separate pass with an identical list, confidence High for the content, the date is the sandbox clock) lists these project regions. Re-read the page before this ADR moves from Proposed (the status rule above already requires the lawyer's note):
 
 | Area | Specific regions (AWS codes) |
 |------|------------------------------|

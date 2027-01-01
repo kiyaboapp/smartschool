@@ -47,7 +47,7 @@ The **Source** column links each requirement to the source SRS ID. The source ma
 | FR-SCH-002 | School profile: name, school registration number, ownership (government, private, faith-based), levels offered (O-level, A-level), region, district, timezone (default Africa/Dar_es_Salaam), language default, logo. Country is fixed to Tanzania in R1 to R3. | M | R1 | A1 |
 | FR-SCH-003 | Tenant isolation: a user of school A can never read or write school B data, enforced in the database. | M | R1 | acceptance test 1 |
 | FR-SCH-004 | On termination a school can export all its data in open formats (CSV and PDF) and request deletion. A deletion request needs a second confirmation by `head_teacher` (OQ-030). Backups age out within 35 days. | S | R2 | new |
-| FR-SCH-005 | `platform_admin` has no access to school content. Support access is a time-boxed grant issued by the school's `school_admin`, read-only by default, lasts at most 7 days (renewable by a new grant) and is logged. | S | R2 | new |
+| FR-SCH-005 | `platform_admin` has no access to school content. Support access is a time-boxed grant issued by the school's `school_admin` to platform staff only, read-only, lasting at most 7 days (renewable by a new grant), limited to named structure tables and approved attendance counts (never student names, marks, staff records or lesson records), void until `head_teacher` or `deputy_head` confirms it, usable only in a two-factor session, and logged. | S | R2 | new |
 | FR-SCH-006 | School status (pilot, active, suspended, archived) controls sign-in for the whole school. | S | R2 | new |
 
 ## USR: Users, roles, delegation
@@ -60,7 +60,7 @@ The **Source** column links each requirement to the source SRS ID. The source ma
 | FR-USR-004 | `class_teacher` is assigned to one stream per assignment. `subject_teacher` is assigned to a subject in a stream. `duty_teacher` comes from the duty roster. | M | R1 | A3 |
 | FR-USR-005 | The same person can belong to more than one school, with independent memberships and role assignments per school. Switching school is explicit. | S | R2 | new (multi-school) |
 | FR-USR-006 | A reviewer can record a delegation (unavailable from date to date, optional named delegate). `deputy_head` or `head_teacher` can declare a reviewer unavailable for a date. | M | R1 | new (fixes C3 deadlock) |
-| FR-USR-007 | Safeguards: the last `school_admin` of a school cannot be removed. A user cannot assign roles to themselves unless they hold `school_admin`. A role assignment with no valid date range is rejected. | M | R1 | new |
+| FR-USR-007 | Safeguards: the last `school_admin` of a school cannot be removed. A `school_admin` cannot grant a role to their own membership (another `school_admin`, or the platform through school creation, must do it), and a reviewer role granted to anyone is reported to `head_teacher`, `deputy_head` and the other `school_admin` holders and written to the audit log. Non-admins cannot assign roles at all (the policy allows only `school_admin`). A role assignment with no valid date range is rejected. | M | R1 | new |
 | FR-USR-008 | Staff can be imported from CSV with a preview and row-level error report. | C | R2 | new |
 | FR-USR-009 | Deactivating a membership (left the school) keeps their historic records and removes all roles. | M | R1 | new |
 
@@ -92,10 +92,10 @@ The **Source** column links each requirement to the source SRS ID. The source ma
 
 | ID | Requirement | Pri | Rel | Source |
 |----|-------------|-----|-----|--------|
-| FR-ATT-001 | `class_teacher` opens the form for the assigned stream and marks each enrolled student as present, truant, permitted or sick. Default is present. | M | R1 | C1 |
+| FR-ATT-001 | `class_teacher` opens the form for the assigned stream and marks each enrolled student as present, truant, permitted or sick. Default is present: opening the form writes a present mark for every student on the roll, and the teacher changes the exceptions. | M | R1 | C1 |
 | FR-ATT-002 | Totals per sex and status are derived from the marks. Enrolled equals present plus truant plus permitted plus sick, for each sex. A mismatch cannot exist. | M | R1 | C1 |
 | FR-ATT-003 | `class_teacher` submits. The reviewer approves or returns with a written reason. The reviewer cannot change figures. | M | R1 | C3 |
-| FR-ATT-004 | Fallback approver chain per [roles-and-permissions.md section 6](roles-and-permissions.md#6-approval-chains-and-the-fallback-approver-design), without depending on staff attendance. | M | R1 | C3 |
+| FR-ATT-004 | Fallback approver chain per [roles-and-permissions.md section 6](roles-and-permissions.md#6-approval-chains-and-the-fallback-approver-design), without depending on staff attendance. Deadlines are counted in school time from submission ([state-machines.md section 5](state-machines.md#5-fallback-approver-design)). | M | R1 | C3 |
 | FR-ATT-005 | Aggregation per stream, class and school for a day, a range, a term. Multi-day figures report student-days and average daily attendance rate. | M | R1 | C2 |
 | FR-ATT-006 | The list of absentees (name, status) is available to the roles in the matrix. | M | R1 | C4 |
 | FR-ATT-007 | Discipline follow-up of absent students: contact made, outcome category, next action date. No health detail. | S | R2 | C5 |
@@ -110,7 +110,7 @@ The **Source** column links each requirement to the source SRS ID. The source ma
 
 | ID | Requirement | Pri | Rel | Source |
 |----|-------------|-----|-----|--------|
-| FR-STF-001 | `senior_discipline` or `assistant_discipline` records daily staff attendance: present, late, absent with reason category (sick, permitted, official duty, unexcused). | M | R1 | C6 |
+| FR-STF-001 | `senior_discipline` or `assistant_discipline` records daily staff attendance: present, late, absent with reason category (sick, permitted, official duty, unexcused). `deputy_head` may enter the attendance of a discipline master, so a school with one discipline master can record it. | M | R1 | C6 |
 | FR-STF-002 | A staff member cannot record or change their own attendance. | M | R1 | new |
 | FR-STF-003 | Staff attendance is reviewed by `deputy_head`, fallback `head_teacher`. | S | R1 | new |
 | FR-STF-004 | The population is every active staff membership, with no "teacher role" prerequisite. | M | R1 | C6 |
@@ -153,10 +153,10 @@ The **Source** column links each requirement to the source SRS ID. The source ma
 | FR-FUP-002 | Record the teacher's explanation (verbal or letter) by `assistant_academic`, `deputy_head` or `head_teacher`. | M | R1 | D6 |
 | FR-FUP-003 | Record the promised make-up date and time. `Promised` turns into Overdue when the time passes without a report. | M | R1 | D6 (promise) |
 | FR-FUP-004 | The subject teacher acknowledges the promise and reports the make-up lesson in the system. If the teacher has no working account, the academic office records it with a reason and the case is flagged. | M | R1 | D7 |
-| FR-FUP-005 | `chief_academic`, or `deputy_head` fallback, or `assistant_academic` under the second-party rule, confirms the make-up. State becomes `Compensated`. | M | R1 | D7 |
+| FR-FUP-005 | `chief_academic`, or `deputy_head` fallback, or `assistant_academic` under the second-party rule, confirms the make-up. State becomes `Compensated`. `deputy_head` confirms only when no `chief_academic` is available. | M | R1 | D7 |
 | FR-FUP-006 | `head_teacher` adds a comment and closes the case (`Closed`). | M | R1 | D8 |
 | FR-FUP-007 | Overdue promises show a red alert on the dashboards of `assistant_academic`, `chief_academic`, `deputy_head` and the teacher, and in the evening report. | M | R1 | v6 addendum |
-| FR-FUP-008 | A make-up can be waived (public holiday, exam clash, force majeure) by `chief_academic` with `deputy_head` acknowledgement. Reason is mandatory. | S | R1 | new |
+| FR-FUP-008 | A make-up can be waived (public holiday, exam clash, force majeure, a teacher who has left) by `chief_academic` with `deputy_head` acknowledgement, in either order. Reason is mandatory. The waiver is allowed until the case is closed, including after a promise was made or missed, and neither party may be the teacher concerned. | S | R1 | new |
 | FR-FUP-009 | Rescheduling keeps every earlier promise in history. Above the limit (default 2) `deputy_head` must approve. | S | R1 | new |
 | FR-FUP-010 | The original period keeps its "not taught" status forever and shows a "compensated on <date>" badge once compensated. | M | R1 | D7, addendum |
 

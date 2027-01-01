@@ -35,6 +35,7 @@ Small Tanzanian schools often give one person several duties, and the same perso
 - Screens and reports need the scope model (stream, subject) from day one.
 - Combining roles is allowed but must not bypass review, so the review function needs the no-self-review guard.
 - Onboarding needs a step "assign roles" that is separate from "create account". The admin UI should offer common bundles (for example "Class teacher + Subject teacher") as shortcuts, not as roles.
+- Separating `school_admin` from leadership only helps if the administrator cannot promote themselves. The database refuses a role grant to the own membership, and a grant of any reviewer role alerts the leadership and is audited. Two colluding administrators remain a residual risk that is made visible, not prevented ([authorization-and-tenancy.md](../03-architecture/authorization-and-tenancy.md) section 8).
 - The role count (12) is larger than the source's ten-ish list. The added roles (`school_admin`, `storekeeper`) and the split of head duties are the cost of removing the contradictions.
 
 ## Alternatives considered

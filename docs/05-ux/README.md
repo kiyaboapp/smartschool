@@ -61,7 +61,7 @@ These decisions are not in the requirements yet, or fill a gap. They are marked 
 | The approval queue shows only items eligible now, with the reason | S-REV-01 | Decided by ADR-0003 |
 | The Head sees counts of pending and returned items and figures of approved items only | S-DSH-03, S-ATT-03 | Decided (FR-ATT-009) |
 | Class teacher may edit enrolments of the stream and cannot add students | S-ADM-14 | Draft default, OQ-029 |
-| Second confirmation by the Head for school deletion, 7 day maximum for support access | S-SET-07, S-SET-08 | Decided (default), OQ-030 |
+| Second confirmation by the Head for school deletion. Support access: 7 day maximum, named tables only, confirmed by the Head or the Deputy | S-SET-07, S-SET-08 | Decided (default), OQ-030 |
 | Per-school times and limits (cut-off 09:30, evening report 16:30, SMS cap, textbook target) | S-SET-05 | Open, OQ-032, not columns of the draft schema yet |
 | Sign-in route budget of 250 KB | Accessibility doc | Open, OQ-033 |
 | Dark theme not included | Tokens | Decided for R1 to R3 |
