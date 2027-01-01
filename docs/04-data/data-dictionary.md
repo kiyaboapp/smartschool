@@ -1,6 +1,6 @@
 # Data dictionary
 
-Every table and column of [schema.draft.sql](schema.draft.sql), generated from the catalog of the validated schema (PostgreSQL 19.0, see [README.md](README.md) section 3) and then reviewed. Column meaning, nullability and privacy class per column. The script that checks that this file, the SQL and the ER diagrams list the same 45 tables is described in [README.md](README.md) section 4.
+Every table and column of [schema.draft.sql](schema.draft.sql), generated from the catalog of the validated schema (PostgreSQL 19.0, see [README.md](README.md) section 3) and then reviewed. Column meaning, nullability and privacy class per column. The script that checks that this file, the SQL and the ER diagrams list the same 50 tables is described in [README.md](README.md) section 4.
 
 ## How to read it
 
@@ -13,7 +13,7 @@ Every table and column of [schema.draft.sql](schema.draft.sql), generated from t
 | Class | Meaning | Examples |
 |-------|---------|----------|
 | P1 | Staff contact and account data | Name, phone, email, job title, role assignments |
-| P2 | Child identity | Student name, admission number, sex, date of birth |
+| P2 | Child identity and the people tied to the child | Student name, admission number, sex, date of birth, status history, guardian name and phone |
 | P3 | Child behaviour | Attendance marks, conduct report categories and text |
 | P4 | Staff performance | Lesson records, review decisions and reasons, follow-ups, staff attendance, documents |
 | P5 | Operational, no personal data | Settings, timetable, syllabus, calendar, stream and session state, aggregate counts |
@@ -26,7 +26,7 @@ Every table and column of [schema.draft.sql](schema.draft.sql), generated from t
 |--------|--------|
 | [Tenancy and identity](#tenancy-and-identity) | [delegations](#delegations), [memberships](#memberships), [platform_admins](#platform_admins), [profile_contacts](#profile_contacts), [profiles](#profiles), [recovery_codes](#recovery_codes), [role_assignments](#role_assignments), [school_settings](#school_settings), [schools](#schools), [support_grants](#support_grants) |
 | [Academic structure](#academic-structure) | [academic_years](#academic_years), [class_subjects](#class_subjects), [duty_roster](#duty_roster), [holidays](#holidays), [levels](#levels), [periods](#periods), [streams](#streams), [subjects](#subjects), [subtopics](#subtopics), [terms](#terms), [timetable_slots](#timetable_slots), [topics](#topics) |
-| [Students and enrolment](#students-and-enrolment) | [enrolments](#enrolments), [students](#students) |
+| [Students and enrolment](#students-and-enrolment) | [enrolments](#enrolments), [guardians](#guardians), [student_flag_dismissals](#student_flag_dismissals), [student_guardians](#student_guardians), [student_measure_settings](#student_measure_settings), [student_status_events](#student_status_events), [students](#students) |
 | [Attendance](#attendance) | [absentee_followups](#absentee_followups), [attendance_marks](#attendance_marks), [attendance_sessions](#attendance_sessions), [attendance_summaries](#attendance_summaries), [staff_attendance](#staff_attendance) |
 | [Lesson records and exercises](#lesson-records-and-exercises) | [exercises](#exercises), [lesson_records](#lesson_records) |
 | [Missed-lesson follow-up and compensation](#missed-lesson-follow-up-and-compensation) | [followup_events](#followup_events), [lesson_followups](#lesson_followups) |
@@ -368,22 +368,106 @@ History of which stream a student belongs to. An exclusion constraint allows at 
 | `academic_year_id` | uuid | no | FK | Reference to `streams`. | - |
 | `valid_from` | date | no |  | First day in the stream. | P2 |
 | `valid_to` | date | yes |  | Exclusive end, null while enrolled. | P2 |
-| `reason` | enrol_reason | no |  | Why the enrolment started. Values: `admission`, `promotion`, `repeat`, `transfer_in`, `stream_change`, `correction`. | P2 |
+| `reason` | enrol_reason | no |  | Why the enrolment started. Values: `admission`, `promotion`, `repeat`, `transfer_in`, `readmission`, `stream_change`, `correction`. | P2 |
+| `created_at` | timestamptz | no |  | Insert time (UTC). | - |
+
+### `guardians`
+
+A parent or guardian of one or more students of the same school. Minimal contact: a name and one phone number (ADR-0018 point 5). Read by school_admin, head_teacher, deputy_head, the discipline masters and the class teacher of a student on the roll of the own stream. Not by subject teachers, the academic masters or the storekeeper (T21.12 to T21.18). Removed by pseudonymisation when no student is left (T21.85).
+
+| Column | Type | Null | Key | Description | PII |
+|--------|------|------|-----|-------------|-----|
+| `id` | uuid | no | PK | Surrogate key. | - |
+| `school_id` | uuid | no | FK | Tenant. Part of every composite foreign key. References `schools`. | - |
+| `full_name` | text | no |  | Name of the guardian, 2 to 120 characters. | P2 |
+| `phone_e164` | text | yes |  | One phone number in international format (BR-037). Null when the school has none. | P2 |
+| `created_at` | timestamptz | no |  | Insert time (UTC). | - |
+| `updated_at` | timestamptz | no |  | Last change time, maintained by a trigger. | - |
+
+### `student_flag_dismissals`
+
+A teacher or master dismisses an at-risk flag with a written reason (ADR-0018 consequences). The flag is a prompt, not a fact about the child. The date is set by the database. The flag returns when a later absence is approved. No medical detail (BR-012). Deleted by pseudonymisation because the reason is free text.
+
+| Column | Type | Null | Key | Description | PII |
+|--------|------|------|-----|-------------|-----|
+| `id` | uuid | no | PK | Surrogate key. | - |
+| `school_id` | uuid | no | FK | Tenant. Part of every composite foreign key. References `schools`. | - |
+| `student_id` | uuid | no | FK | Reference to `students`. | - |
+| `dismissed_on` | date | no |  | Day of the dismissal in the school time zone, set by a trigger, never by the caller. | P3 |
+| `reason` | text | no |  | Why the flag is not acted on, 10 to 300 characters. May name people by accident, hence P3. | P3 |
+| `dismissed_by_membership_id` | uuid | no | FK | Who dismissed it. References `memberships`. | P4 |
+| `created_at` | timestamptz | no |  | Insert time (UTC). | - |
+
+### `student_guardians`
+
+Link between a student and a guardian: relationship, whether the guardian is the primary contact, and the reference of the consent the school holds on paper. One primary guardian at a time per student (partial unique index). The link is ended, not deleted, while the student is on roll. Deleted by pseudonymisation.
+
+| Column | Type | Null | Key | Description | PII |
+|--------|------|------|-----|-------------|-----|
+| `school_id` | uuid | no | PK FK | Tenant. Part of every composite foreign key. References `schools`. | - |
+| `student_id` | uuid | no | PK FK | Reference to `students`. | P2 |
+| `guardian_id` | uuid | no | PK FK | Reference to `guardians`. Must belong to the same school (composite key). | P2 |
+| `relationship` | guardian_relationship | no |  | mother, father, grandparent, sibling, aunt_uncle, guardian or other. Values: `mother`, `father`, `grandparent`, `sibling`, `aunt_uncle`, `guardian`, `other`. | P2 |
+| `is_primary` | boolean | no |  | The first person to contact. At most one active primary per student. | P2 |
+| `consent_ref` | text | yes |  | Reference of the paper form the school holds (form number or register line), not a scan. Set together with `consent_on`. | P2 |
+| `consent_on` | date | yes |  | Date the guardian signed. Set together with `consent_ref`. | P2 |
+| `ended_on` | date | yes |  | Date the link ended. A primary link cannot be ended (end it after naming another primary). | P2 |
+| `created_at` | timestamptz | no |  | Insert time (UTC). | - |
+
+### `student_measure_settings`
+
+Thresholds of the derived student measures, one row per school, created with the school. The column names are the settings keys of [derived-student-measures.md](derived-student-measures.md). The views read them, no number is typed in a view. Only school_admin changes them, every change is audited by field name.
+
+| Column | Type | Null | Key | Description | PII |
+|--------|------|------|-----|-------------|-----|
+| `school_id` | uuid | no | PK FK | Primary key and tenant. One row per school. References `schools`. | - |
+| `consecutive_absence_days` | smallint | no |  | Consecutive marked days absent (any status except present) that raise the consecutive flag. Default 3, allowed 2 to 30. | P5 |
+| `repeated_absence_window_days` | smallint | no |  | Size of the window, in the student's own marked days, for repeated unexcused absence. Default 20, allowed 5 to 90. | P5 |
+| `repeated_absence_count` | smallint | no |  | Unexcused days in that window that raise the repeated flag. Default 5, allowed 2 to 40, not above the window. | P5 |
+| `pattern_window_days` | smallint | no |  | Window for the weekday pattern. Default 40, allowed 10 to 120. | P5 |
+| `pattern_min_absences` | smallint | no |  | Unexcused days needed in the pattern window before a pattern is reported. Default 4, allowed 3 to 20. | P5 |
+| `pattern_share_pct` | smallint | no |  | Share of those days that must fall on one weekday. Default 60, allowed 40 to 100. | P5 |
+| `trend_window_days` | smallint | no |  | Size of each of the two windows compared for the trend. Default 20, allowed 5 to 60. | P5 |
+| `trend_drop_points` | smallint | no |  | Fall in attendance rate, in percentage points, that raises the trend flag. Default 10, allowed 1 to 50. | P5 |
+| `rate_floor_pct` | smallint | no |  | Term attendance rate below which the low-rate flag is raised. Default 80, allowed 50 to 99. | P5 |
+| `min_days_for_rate` | smallint | no |  | Marked days needed in the term before the low-rate flag can fire. Default 10, allowed 1 to 60. | P5 |
+| `rate_excludes_excused` | boolean | no |  | When true, permitted and sick days leave the denominator of the rate. Default false. | P5 |
+| `updated_at` | timestamptz | no |  | Last change time, maintained by a trigger. | - |
+
+### `student_status_events`
+
+History of what happened to a student: admission, transfer in or out, promotion, repeat, graduation, discontinuation, readmission, death (ADR-0018 point 2). Append only. A trigger checks the transition (state machine in [state-diagrams-reference.md](state-diagrams-reference.md) section 7), fills `from_status` and `to_status`, moves `students.status` and ends the open enrolment when the student leaves. Read by school_admin, head_teacher, deputy_head and the class teacher of a student on the roll. Only school_admin records events. No medical detail (BR-012).
+
+| Column | Type | Null | Key | Description | PII |
+|--------|------|------|-----|-------------|-----|
+| `id` | uuid | no | PK | Surrogate key. | - |
+| `school_id` | uuid | no | FK | Tenant. Part of every composite foreign key. References `schools`. | - |
+| `student_id` | uuid | no | FK | Reference to `students`. | P2 |
+| `kind` | student_event_kind | no |  | What happened. Values: `admission`, `transfer_in`, `transfer_out`, `promoted`, `repeated`, `graduated`, `discontinued`, `readmitted`, `deceased`. | P2 |
+| `effective_on` | date | no |  | First day of the new state. A leaving event ends the roll on this day. Not in the future, not before the previous event. | P2 |
+| `from_status` | student_status | yes |  | Status before the event. Written by the trigger, null for the first event. | P2 |
+| `to_status` | student_status | no |  | Status after the event. Written by the trigger. | P2 |
+| `other_school_name` | text | yes |  | Name of the other school for a transfer, as free text. No link across schools (ADR-0010 point 7). Cleared by pseudonymisation. | P2 |
+| `reason` | text | yes |  | Short reason, 3 to 300 characters, required for discontinued. No medical detail (BR-012). Cleared by pseudonymisation. | P2 |
+| `recorded_by_membership_id` | uuid | no | FK | Who recorded it. References `memberships`. | P4 |
 | `created_at` | timestamptz | no |  | Insert time (UTC). | - |
 
 ### `students`
 
-A student of one school. Sex is M or F (BR-016). No photo, no guardian data, no national id (NFR-PRI-002). Pseudonymised by the retention job (ADR-0011).
+A student of one school, the central entity (ADR-0018). Name parts are the source and `full_name` is generated from them. Sex is M or F (BR-016). No photo, no national id (NFR-PRI-002), no illness detail (BR-012). Guardians are in `guardians` and `student_guardians`, history in `student_status_events`. `status` is the current state and cannot be written by users: only the event trigger moves it. Pseudonymised by the retention job (ADR-0011).
 
 | Column | Type | Null | Key | Description | PII |
 |--------|------|------|-----|-------------|-----|
 | `id` | uuid | no | PK | Surrogate key. | - |
 | `school_id` | uuid | no | FK | Tenant. Part of every composite foreign key. References `schools`. | - |
 | `admission_no` | text | no |  | School admission number. Unique per school. After pseudonymisation a hash. | P2 |
-| `full_name` | text | no |  | Name. After pseudonymisation a code. | P2 |
+| `first_name` | text | no |  | Given name, 1 to 60 characters. After pseudonymisation `Student`. | P2 |
+| `middle_name` | text | yes |  | Optional second name. Removed by pseudonymisation. | P2 |
+| `last_name` | text | no |  | Family name, 1 to 60 characters. After pseudonymisation a code. | P2 |
+| `full_name` | text | no |  | Generated and stored from the three parts (first, middle, last). Cannot be written, so it cannot drift from the parts. | P2 |
 | `sex` | sex_code | no |  | M or F (BR-016, OQ-005). Values: `M`, `F`. | P2 |
 | `date_of_birth` | date | yes |  | Optional, off by default. | P2 |
-| `status` | student_status | no |  | active, transferred, withdrawn, graduated, deceased. Values: `active`, `transferred`, `withdrawn`, `graduated`, `deceased`. | P2 |
+| `status` | student_status | no |  | Current state: active, transferred, withdrawn, graduated, deceased. Moved only by the trigger of `student_status_events`. Values: `active`, `transferred`, `withdrawn`, `graduated`, `deceased`. | P2 |
 | `pseudonymised_at` | timestamptz | yes |  | When the name and number were replaced. | P2 |
 | `created_at` | timestamptz | no |  | Insert time (UTC). | - |
 | `updated_at` | timestamptz | no |  | Last change time, maintained by a trigger. | - |
@@ -789,5 +873,10 @@ Every approve or return with the level used and the basis (normal, delegation, t
 | `attendance_counts` | Counts per session, revision and sex, derived from marks. `is_effective` marks the revision that reports use. Runs with the caller rights, so it returns rows only for roles that may read marks (BR-006). |
 | `attendance_absentees` | Non-present marks with student names, per session and revision. Same visibility as the marks (need to know, FR-ATT-006). |
 | `lesson_followup_status` | Follow-up rows plus `is_overdue`, derived from the clock (BR-021). |
+| `student_attendance_days` | One row per student and marked school day from the approved marks set, with the term and `is_excused`. Base of every student measure. Same visibility as the marks. |
+| `student_term_attendance` | Per student and term: marked, present, unexcused and excused days and `attendance_rate_pct`. Uses `student_measure_settings.rate_excludes_excused`. |
+| `student_attendance_signals` | Per student: current absence streak, unexcused days in the window, weekday clustering, recent and previous rate, rate drop, and the four flags `consecutive_flag`, `repeated_flag`, `pattern_flag`, `trend_flag`. Thresholds come from `student_measure_settings`. |
+| `student_at_risk` | Active students with at least one rule firing, with `reasons` and `is_dismissed`. A prompt for staff, not a fact (ADR-0018). |
+| `student_enrolment_terms` | Enrolments split by term, with the form (level code) and stream. Term and form are derived here, not stored on `enrolments`. |
 
-All three views use `security_invoker = true`. A migration self-check fails if a view is created without it.
+All eight views use `security_invoker = true`. A migration self-check fails if a view is created without it. The measures are defined in [derived-student-measures.md](derived-student-measures.md). None of them is stored and there is no materialized view.

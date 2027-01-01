@@ -117,4 +117,36 @@ Staff attendance is not an input anywhere in these functions (BR-028). No table 
 | `staff_attendance.status` | draft, submitted, returned, approved | `submit_staff_attendance` (discipline masters, and `deputy_head` for a discipline master), `review_staff_attendance` (T10.*) |
 | `support_grants.confirmed_at` | null until confirmed | `confirm_support_grant` by `head_teacher` or `deputy_head`, a different person from the issuer (T14.5 to T14.5f) |
 | `notification_outbox.status` | pending, sent, failed, skipped_quiet_hours, cancelled | Notification worker with the service role, no user access (T11.10) |
-| `students.status` | active, transferred, withdrawn, graduated, deceased | `school_admin` update |
+| `students.status` | active, transferred, withdrawn, graduated, deceased | Only the trigger of `student_status_events`. Users have no privilege on the column (T21.40). See section 7 |
+
+## 7. Student status
+
+Stored in `students.status` (current state) and `student_status_events` (history, append only). The diagram is defined here until [state-machines.md](../02-requirements/state-machines.md) carries it. The transition function is `private.student_next_status(from, kind)`, the trigger is `private.student_event_before_insert`.
+
+```mermaid
+stateDiagram-v2
+    [*] --> Active : "admission or transfer_in"
+    Active --> Active : "promoted or repeated"
+    Active --> Transferred : "transfer_out"
+    Active --> Withdrawn : "discontinued, reason required"
+    Active --> Graduated : "graduated"
+    Active --> Deceased : "deceased"
+    Transferred --> Active : "readmitted"
+    Withdrawn --> Active : "readmitted"
+    Transferred --> Deceased : "deceased"
+    Withdrawn --> Deceased : "deceased"
+    Graduated --> Deceased : "deceased"
+```
+
+| State or transition | In the SQL | Function | Tests |
+|---------------------|-----------|----------|-------|
+| `[*]` to Active | A student is inserted with status `active` (another value fails with `new_student_must_be_active`). A deferred constraint trigger fails the transaction unless a first event exists. The first event must be `admission` or `transfer_in` | insert trigger | T21.2, T21.3 |
+| Active to Active (`promoted`, `repeated`) | Event row only. The new enrolment (next academic year, reason `promotion` or `repeat`) is a separate row written by the school admin or the class teacher | trigger on events | T21.26 |
+| Active to Transferred, Withdrawn, Graduated, Deceased | The trigger sets `status`, audits `student.status_changed` (kind and states only) and sets `valid_to` of the open enrolment to the event date. It fails with `event_before_enrolment_start` when the student was enrolled on or after that date | trigger on events | T21.31, T21.32, T21.46, T21.83 |
+| Transferred or Withdrawn to Active (`readmitted`) | `status = active`. The roll does not reopen: the school admin adds an enrolment with reason `readmission` | trigger on events | T21.36, T21.36b |
+| Any other pair, a second admission, an event after `deceased` | `illegal_transition` | trigger on events | T21.27, T21.28, T21.33 |
+| Date rules | `future_event` for a date after the school's today, `event_out_of_order` for a date before the previous event, `reason_required` for `discontinued` without a reason | trigger on events | T21.29, T21.30, T21.35 |
+| Correction of a wrong event | Events cannot be updated or deleted by users (T21.38, T21.39). A mistaken `transfer_out` is undone by `readmitted` with a reason. Correcting a typo in a reason needs a definer function that is not written yet (gap) | none | none |
+
+Only `school_admin` records events. Who reads them: `school_admin`, `head_teacher`, `deputy_head`, and the class teacher of a student on the roll of the own stream (T21.43 to T21.45).
+

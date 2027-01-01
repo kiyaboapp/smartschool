@@ -1,6 +1,6 @@
 # ER overview
 
-All 45 tables of [schema.draft.sql](schema.draft.sql) and their foreign keys, without columns. Column detail is in the domain diagrams and in the [data dictionary](data-dictionary.md).
+All 50 tables of [schema.draft.sql](schema.draft.sql) and their foreign keys, without columns. Column detail is in the domain diagrams and in the [data dictionary](data-dictionary.md).
 
 Left out of this drawing to keep it readable: the relation of every school-owned table to `schools` through `school_id`, and the actor columns that reference `memberships` (`entered_by_membership_id`, `reviewer_membership_id` and similar). Every foreign key that includes `school_id` is composite, for example `(school_id, stream_id)` to `streams (school_id, id)`, so a child row can never belong to a school other than its parent ([authorization-and-tenancy.md](../03-architecture/authorization-and-tenancy.md) section 2).
 
@@ -28,6 +28,10 @@ erDiagram
     memberships ||--o{ duty_reports : "author_membership_id"
     memberships ||--o{ duty_roster : "membership_id"
     students ||--o{ enrolments : "student_id"
+    guardians ||--o{ student_guardians : "guardian_id"
+    students ||--o{ student_flag_dismissals : "student_id"
+    students ||--o{ student_guardians : "student_id"
+    students ||--o{ student_status_events : "student_id"
     streams ||--o{ enrolments : "stream_id, academic_year_id"
     lesson_records ||--o| exercises : "lesson_record_id"
     lesson_followups ||--o{ followup_events : "followup_id"
@@ -67,6 +71,7 @@ erDiagram
     review_events
     school_settings
     schools
+    student_measure_settings
 ```
 
 ## Domains
@@ -75,7 +80,7 @@ erDiagram
 |--------|---------|--------|
 | Tenancy and identity | [er-tenancy-identity.md](er-tenancy-identity.md) | `delegations`, `memberships`, `platform_admins`, `profile_contacts`, `profiles`, `recovery_codes`, `role_assignments`, `school_settings`, `schools`, `support_grants` |
 | Academic structure | [er-academic-structure.md](er-academic-structure.md) | `academic_years`, `class_subjects`, `duty_roster`, `holidays`, `levels`, `periods`, `streams`, `subjects`, `subtopics`, `terms`, `timetable_slots`, `topics` |
-| Students and enrolment | [er-students-enrolment.md](er-students-enrolment.md) | `enrolments`, `students` |
+| Students and enrolment | [er-students-enrolment.md](er-students-enrolment.md) | `enrolments`, `guardians`, `student_flag_dismissals`, `student_guardians`, `student_measure_settings`, `student_status_events`, `students` |
 | Attendance | [er-attendance.md](er-attendance.md) | `absentee_followups`, `attendance_marks`, `attendance_sessions`, `attendance_summaries`, `staff_attendance` |
 | Lesson records and exercises | [er-teaching.md](er-teaching.md) | `exercises`, `lesson_records` |
 | Missed-lesson follow-up and compensation | [er-followup-compensation.md](er-followup-compensation.md) | `followup_events`, `lesson_followups` |

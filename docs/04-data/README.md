@@ -1,15 +1,16 @@
 # Data
 
-The data model of SmartSchool as a validated draft: 45 tables, 3 views, one ordered SQL file and a test file that was run against a real PostgreSQL server. This section turns the working names of [03-architecture](../03-architecture/README.md) into real names and columns. When this section and an older architecture page differ, section 5 below lists the difference and this section wins until the page is fixed.
+The data model of SmartSchool as a validated draft: 50 tables, 8 views, one ordered SQL file and a test file that was run against a real PostgreSQL server. This section turns the working names of [03-architecture](../03-architecture/README.md) into real names and columns. When this section and an older architecture page differ, section 5 below lists the difference and this section wins until the page is fixed.
 
 ## 1. Files
 
 | File | What it is |
 |------|------------|
-| [er-overview.md](er-overview.md) | All 45 tables and their foreign keys in one diagram, plus the domain index. |
+| [er-overview.md](er-overview.md) | All 50 tables and their foreign keys in one diagram, plus the domain index. |
 | [er-tenancy-identity.md](er-tenancy-identity.md) | Schools, people, memberships, role assignments, delegations, support grants. |
 | [er-academic-structure.md](er-academic-structure.md) | Years, terms, levels, streams, subjects, syllabus, timetable, holidays, duty roster. |
-| [er-students-enrolment.md](er-students-enrolment.md) | Students and enrolment history. |
+| [er-students-enrolment.md](er-students-enrolment.md) | Students, enrolment history, status events, guardians, flag dismissals and the settings of the derived measures. |
+| [derived-student-measures.md](derived-student-measures.md) | Definition of every derived student measure: formula, window, counted statuses, thresholds and their settings keys, who may read it. |
 | [er-attendance.md](er-attendance.md) | Attendance sessions, marks, approved summaries, staff attendance, absent-student follow-up. |
 | [er-teaching.md](er-teaching.md) | Lesson records and exercises. |
 | [er-followup-compensation.md](er-followup-compensation.md) | Missed-lesson cases and their history. |
@@ -21,7 +22,7 @@ The data model of SmartSchool as a validated draft: 45 tables, 3 views, one orde
 | [retention-and-archive.md](retention-and-archive.md) | What happens to each table over time, the archive job, deletion and exit. |
 | [migration-strategy.md](migration-strategy.md) | Tooling, versioning, rollback, seeding, import from the source schema. |
 | [schema.draft.sql](schema.draft.sql) | The canonical draft: types, tables, helpers, triggers, workflow functions, RLS, views, grants, storage policies, self-check. |
-| [rls-tests.sql](rls-tests.sql) | 468 checks for tenant isolation, roles, state machines, fallback approvers, school-time deadlines, support grants, storage, audit. |
+| [rls-tests.sql](rls-tests.sql) | 561 checks for tenant isolation, roles, state machines, fallback approvers, school-time deadlines, support grants, storage, audit, the student entity and the derived measures. |
 
 Reading order: [er-overview.md](er-overview.md), the domain you need, then [data-dictionary.md](data-dictionary.md). Engineers changing the SQL read [state-diagrams-reference.md](state-diagrams-reference.md) and the header of [schema.draft.sql](schema.draft.sql).
 
@@ -29,20 +30,20 @@ Reading order: [er-overview.md](er-overview.md), the domain you need, then [data
 
 | Fact | Value |
 |------|-------|
-| Tables | 45 (10 tenancy and identity, 12 academic structure, 2 students, 5 attendance, 2 teaching, 2 follow-up, 2 documents, 5 communications, 5 audit and control). `audit_log` is partitioned by month and has 15 partitions plus a default one created at migration time. |
-| Columns | 397 in the dictionary |
-| Views | `attendance_counts`, `attendance_absentees`, `lesson_followup_status`, all `security_invoker` |
-| Enumerated types | 24 (roles, states, statuses, sex M or F, and others) |
-| Policies | 261 on public tables, generated for the tenant floor and written by hand for roles, plus 6 on `storage.objects` |
+| Tables | 50 (10 tenancy and identity, 12 academic structure, 7 students, 5 attendance, 2 teaching, 2 follow-up, 2 documents, 5 communications, 5 audit and control). `audit_log` is partitioned by month and has 15 partitions plus a default one created at migration time. |
+| Columns | 446 in the dictionary, equal to the columns of the validated schema |
+| Views | `attendance_counts`, `attendance_absentees`, `lesson_followup_status`, `student_attendance_days`, `student_term_attendance`, `student_attendance_signals`, `student_at_risk`, `student_enrolment_terms`, all `security_invoker`. No materialized view |
+| Enumerated types | 26 (roles, states, statuses, sex M or F, and others) |
+| Policies | 293 on public tables, generated for the tenant floor and written by hand for roles, plus 6 on `storage.objects` |
 | Workflow functions | 20 in `public`, callable by `authenticated`. They are the only way to change a status column |
-| Definer functions | 70, each with an empty `search_path`, none executable by `public` or `anon`. In schema `private`, `authenticated` may execute only the 22 allow-listed helpers of section 20 of the schema |
-| Triggers | 44 (updated-at, validation, audit, last-admin guard, delete guard, reviewer-role alert, support grant validation) |
+| Definer functions | 75, each with an empty `search_path`, none executable by `public` or `anon`. In schema `private`, `authenticated` may execute only the 23 allow-listed helpers of section 20 of the schema |
+| Triggers | 56 (updated-at, validation, audit, last-admin guard, delete guard, reviewer-role alert, support grant validation, student status events, settings row per school) |
 
 Conventions that hold for every table:
 
 1. **Tenant key.** School-owned tables have `school_id`. Every parent has `unique (school_id, id)` and every child uses a composite foreign key, so a row can never point into another school ([authorization-and-tenancy.md](../03-architecture/authorization-and-tenancy.md) section 2).
 2. **Person-scoped tables** have no `school_id`: `profiles`, `profile_contacts`, `platform_admins`, `recovery_codes`, `device_tokens`. **Reference data** has none either: `review_chains`.
-3. **Derived, not stored:** attendance totals (counted from marks), the roll on a date (from enrolments), the current term and school day (from terms and holidays), overdue follow-ups (from the clock), "not entered" periods (no record). No column holds a typed count or an "overdue" flag.
+3. **Derived, not stored:** attendance totals (counted from marks), the roll on a date (from enrolments), the current term and school day (from terms and holidays), the term and form of an enrolment (from its stream and dates), overdue follow-ups (from the clock), "not entered" periods (no record), and every per-student measure: attendance rate, absence streak, repeated absence, weekday pattern, trend and the at-risk flag ([derived-student-measures.md](derived-student-measures.md)). No column holds a typed count, an "overdue" flag or a student measure, and no materialized view exists.
 4. **Status changes only through functions.** No role has `update` on a status column. The review functions accept a decision and a reason, never content (BR-005). Every function takes a request id, writes its review row and audit row in the same transaction, and returns the stored response when the same request arrives again.
 5. **No delete for users.** No table grants `delete` to `authenticated`. A trigger on protected tables is the second lock. Closing a row (`valid_to`, `removed_at`, `deleted_at`, status) replaces deletion. Removal is done by the retention functions ([retention-and-archive.md](retention-and-archive.md)).
 6. **Audit holds identifiers only.** The `detail` column accepts only allow-listed keys and the `event` column only a fixed list.
@@ -56,7 +57,7 @@ This is the honest statement. The same text is in the header of [schema.draft.sq
 | Server | PostgreSQL 19.0 (`select version()` printed `PostgreSQL 19.0 on x86_64-pc-linux-gnu`), from the npm package `embedded-postgres`, a fresh cluster per run, run as a superuser |
 | Stub instead of Supabase | Roles `anon`, `authenticated`, `service_role`. Schemas `auth` and `storage`. `auth.users(id, email, created_at)`. `auth.uid()` and `auth.role()` reading `request.jwt.claim.sub` and `request.jwt.claim.role`. `storage.buckets(id, name, public)`. `storage.objects(id, bucket_id, name, owner, created_at)` with RLS enabled. `pgcrypto` extension |
 | Schema run | `schema.draft.sql` ran without error as one script on the empty cluster with the stub. It ends with a self-check that fails the migration when a table lacks forced RLS or a tenant floor, or a view lacks `security_invoker` |
-| Test run | `rls-tests.sql` ran after the schema: **468 checks passed, 0 failed**. Each person is a `set role authenticated` plus `request.jwt.claim.sub` (and `request.jwt.claim.aal` for two-factor). A failed check raises an exception that stops the run, a passed check prints `PASS` |
+| Test run | `rls-tests.sql` ran after the schema: **561 checks passed, 0 failed**. Each person is a `set role authenticated` plus `request.jwt.claim.sub` (and `request.jwt.claim.aal` for two-factor). A failed check raises an exception that stops the run, a passed check prints `PASS` |
 | Command | `pgrun.sh docs/04-data/schema.draft.sql docs/04-data/rls-tests.sql` (the runner is local tooling outside the repository and is not committed) |
 | Mutation checks | Deliberate breakages were applied to copies of the schema and each was caught. First round: the no-self-review check removed, the head policy widened to all marks, a table without the tenant floor, a view without `security_invoker`. Second round (after the review of the first version), each new rule was removed in turn and the named test failed: head marks policy (T6.15a), lesson head policy back to `approved_at` (T7.41a), self-grant check (T12.13a), support grant confirmation (T14.5), grantee check (T14.2d), `using (true)` structure policies (T14.6c), waiver states (T20.7), waiver self-exclusion (T20.3), deputy confirm rule (T20.11), deputy staff entry (T10.15), school_admin staff rows (T10.21), elapsed-hour deadlines (T18.14), and a private helper granted to `authenticated` (migration self-check, T1.14) |
 | Mermaid | Every diagram in this section parses with the Mermaid parser used by the repository validator (parse only, no rendering) |
@@ -78,6 +79,7 @@ Coverage of the test file by group:
 | T18 school-time deadlines | 18 | A Friday submission, a holiday, Saturday as a working day, opening hours, the default SLA values, levels 2 and 3 on Saturday and Monday, the end of the calendar |
 | T19 absent-student follow-up | 14 | FR-ATT-007: only for a student absent in an approved session, roles that read and write, class teacher read only, tenant isolation |
 | T20 follow-up fixes | 12 | Waiver after a promise and for an overdue case, neither party is the teacher concerned, the deputy confirms only when no chief is available |
+| T21 student entity | 93 | ADR-0018: name parts and the generated full name, class teacher sees only the own stream, guardian contact limited by role (subject teachers, academic masters and storekeeper read none), the status state machine and its illegal transitions, enrolment ended by a leaving event, readmission, append-only events, status not writable by users, audit without names, the overlap rule of BR-017 still holds, every derived measure with known numbers, thresholds per school (a change in school A leaves school B unchanged), excused days in or out of the rate, dismissal of a flag, cross-school isolation of every new table and view, a student who left is not flagged, pseudonymisation removes guardians |
 
 Not validated, stated plainly:
 
@@ -99,7 +101,7 @@ A small script (local tooling, not committed) reads [schema.draft.sql](schema.dr
 - a dictionary row has no description or an unknown privacy class,
 - the views in the SQL differ from the views in the dictionary.
 
-Result of the last run: 45 tables in the SQL, 45 in the dictionary, 45 defined in domain diagrams, 45 in the overview, 3 views in both, 397 dictionary rows, no error. A negative run (a renamed table in a copy) produced the expected errors. The dictionary and ER files were generated from the catalog of the validated schema and then edited in the generator, so the three cannot drift silently. After this first generation they are maintained by hand and the script is the guard.
+Result of the last run: 50 tables in the SQL, 50 in the dictionary, 50 defined in domain diagrams, 50 in the overview, 8 views in both, 446 dictionary rows, no error. The 446 rows were also compared with the column list of the validated schema (names, order, type and nullability): no difference. A negative run (a renamed table in a copy) produced the expected errors. The dictionary and ER files were generated from the catalog of the validated schema and then edited in the generator, so the three cannot drift silently. After this first generation they are maintained by hand and the script is the guard.
 
 ## 5. Decisions that differ from earlier pages
 
@@ -121,6 +123,7 @@ Result of the last run: 45 tables in the SQL, 45 in the dictionary, 45 defined i
 | 14 | Support grant: "select on every school table" | A grant is limited to platform staff, named structure tables and `attendance_summaries`, and needs a second leader's confirmation. The tables that had `using (true)` select policies are now member-only | The first draft let one administrator expose child names to any profile |
 | 15 | Staff attendance rows readable by `school_admin` | Counts only (`staff_attendance_counts`). `deputy_head` may enter a discipline master's own row | The matrix says "counts", and one discipline master could not be recorded by anyone |
 | 16 | 44 tables | 45: `absentee_followups` (FR-ATT-007) | The matrix, screens and AT-083 already assumed the follow-up |
+| 17 | Student record is thin (ADR-0010): `full_name`, status written by `school_admin`, no guardians, no history, no per-student measures | 50 tables (ADR-0018): name parts with a generated `full_name`, `student_status_events` with a state machine that alone moves `students.status`, `guardians` and `student_guardians`, `student_flag_dismissals`, `student_measure_settings`, and five views. Term and form stay derived from stream and dates, not stored on `enrolments`. Punctuality is not measured | The owner made the student the central entity. One model, with history kept as events and every measure computed |
 
 ## 6. Known gaps and open items
 
@@ -143,6 +146,6 @@ Result of the last run: 45 tables in the SQL, 45 in the dictionary, 45 defined i
 1. Start a PostgreSQL 15 or later server (the views use `security_invoker`, which needs 15). Create the stub objects listed in section 3, or run on a Supabase local stack where they exist.
 2. Run `schema.draft.sql` as one script. It creates schema `private`, so the role needs `create` on the database.
 3. Run `rls-tests.sql` on the same connection. It creates schema `tests`, creates fixtures, and must run as a role that can `set role authenticated`. A superuser does. Because it runs in one transaction the database is unchanged afterwards.
-4. Expect the last line `RLS TESTS: 468 passed, 0 failed`. Any other outcome stops with `TEST FAILED [id name]`.
+4. Expect the last line `RLS TESTS: 561 passed, 0 failed`. Any other outcome stops with `TEST FAILED [id name]`.
 
 On a Supabase local stack two edits are expected: remove the block in T0 of the test file that grants privileges on `storage.objects` (real Supabase already grants them), and create `btree_gist` in the `extensions` schema.

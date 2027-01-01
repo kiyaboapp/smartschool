@@ -23,7 +23,7 @@ Recommended reading of the tool choice: it follows ADR-0005 (Supabase). If the h
 4. **Every migration passes the same gates in CI,** on a fresh database and on a database upgraded from the previous release:
    1. The script runs without error ([validated run](README.md#3-what-was-validated-and-how)).
    2. The self-check at the end of [schema.draft.sql](schema.draft.sql) (forced RLS, tenant floor, invoker views) is repeated after each migration, as a separate file so that later migrations do not have to copy it.
-   3. [rls-tests.sql](rls-tests.sql) passes (468 checks at this draft).
+   3. [rls-tests.sql](rls-tests.sql) passes (561 checks at this draft).
    4. The cross-check of dictionary, ER diagrams and SQL passes ([README.md](README.md#4-cross-check-between-sql-dictionary-and-diagrams)).
    5. A lint lists every `security definer` function and fails when one lacks `set search_path = ''`, is executable by `public` or `anon`, or has a parameter named like a user id (tests T1.6 to T1.10 are that lint, run against the catalog).
 5. **Release tags.** The release (R1, R2, R3) is recorded as a comment in the last migration of the release and in the migration file name prefix of the roadmap, not in the database.
@@ -123,3 +123,19 @@ Import procedure:
 | An ORM migration tool (Prisma, Drizzle, Knex) | The design lives in PostgreSQL (RLS, functions, triggers, exclusion constraints), which ORM schemas express badly. They would add a second source of truth |
 | A single growing `schema.sql` (the source approach) | No history, no upgrade path, and the source showed how patches then drift from the base file |
 | Down migrations for everything | Untested reverse scripts give false comfort. Forward fixes and restores are the rollback |
+
+## Student entity migration (ADR-0018)
+
+The student register is core, so the baseline contains the student tables. For a database that was created from the earlier draft (45 tables), the change is one migration, `add_student_entity`, in this order:
+
+1. Add `first_name`, `middle_name`, `last_name` to `students`, fill them from `full_name` (first word, last word, the words between as middle name, a single word goes to `last_name` and `first_name` gets the same word until corrected), then drop `full_name` and add the generated column. The backfill is a guess for names with particles, so the migration prints the rows it could not split in three parts and a `school_admin` reviews them.
+2. Create the enums `student_event_kind` and `guardian_relationship`. Add `readmission` to `enrol_reason` with `alter type ... add value` (runs outside a transaction block on older PostgreSQL versions, so it goes in its own migration file).
+3. Create `student_status_events`, `guardians`, `student_guardians`, `student_flag_dismissals`, `student_measure_settings` with forced RLS and the policies of section 18.5 of the schema.
+4. Backfill one event per existing student: `admission` dated on the first enrolment `valid_from`, plus a leaving event dated on `valid_to` of the last enrolment for students whose status is not `active`. The trigger is created after the backfill, and the backfill sets `from_status` and `to_status` itself, so the backfill is the only place that bypasses the state machine. Students with no enrolment get an `admission` event dated on `created_at`.
+5. Insert one `student_measure_settings` row per existing school (defaults). New schools get the row from the trigger `schools_after_insert`.
+6. Create the five views and grant select. Revoke the `update` privilege on `students.status`.
+7. Run the self-check of section 22 and the test file.
+
+Rollback: the new tables and views have no dependants outside this change, so a rollback drops them in reverse order and restores `full_name` as a normal column from the generated values. It is safe only before users record events, because events are append-only history.
+
+Derived measures need no data migration: they are views over the marks and enrolments that already exist.
