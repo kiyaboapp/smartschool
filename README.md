@@ -69,7 +69,7 @@ docs/
   02-requirements/             FR, NFR, roles, state machines, business rules, acceptance tests
   03-architecture/             containers, tenancy, auth, offline, security, privacy, cost
   04-data/                     ER diagrams, data dictionary, draft SQL schema, RLS tests, retention, migrations
-  05-ux/                       97 wireframes (ASCII, English and Swahili), flows, tokens, copy, role matrix
+  05-ux/                       108 wireframes (ASCII, English and Swahili), flows, tokens, copy, role matrix
   06-delivery/                 process, environments and CI, estimates, pilot, training, legal checklist
   07-quality/                  test strategy, acceptance test catalogue, performance, security review, DPIA, risks
   08-operations/               runbook, backups, incidents, cost model, data subject requests, school lifecycle

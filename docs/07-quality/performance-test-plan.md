@@ -60,6 +60,10 @@ Items marked "proposal" are **not** in the requirements. If the product owner ac
 | S-04 | Per-student history across 3 years | 500 ms or less (proposal) | Index `(school_id, student_id, day)` |
 | S-05 | Archive job for one school-year | Completes outside school hours | [retention-and-archive.md](../04-data/retention-and-archive.md) |
 | S-06 | Explain plans of the 20 most used queries | No sequential scan on tables above 100,000 rows | Review before release |
+| S-07 | Student list of a school of 1,500, paged by 50, with search by name or admission number | 2 s or less on the online path | NFR-PER-006 (AT-145) |
+| S-08 | At-risk list of the whole school (view `student_at_risk`) over 1,500 students with 250 marked days a year for 3 years (1,125,000 mark rows) | 3 s or less. If it fails, compute one stream at a time (derived-student-measures.md section 1) | NFR-PER-006 (AT-145) |
+| S-09 | Derived card of one student (three views, one student id) | 1 s or less. Served by the index `attendance_marks_student_idx` | NFR-PER-006 (AT-145) |
+| S-10 | Roll import of 1,500 rows: preview, then load with one admission event and one enrolment per student | Preview 10 s or less, load 60 s or less. 2,001 rows refused | NFR-PER-007 (AT-145) |
 
 ## 5. Load test
 

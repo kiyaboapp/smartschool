@@ -46,7 +46,7 @@ flowchart TD
 | Stage | What it proves | Requirement |
 |-------|----------------|-------------|
 | Apply migrations to an empty database | The schema builds from nothing, in order | NFR-MNT-001 |
-| RLS and workflow suite | Tenant isolation and every role and state rule that the SQL can prove (starting point: [rls-tests.sql](../04-data/rls-tests.sql), 468 checks) | NFR-SEC-002, NFR-MNT-003 |
+| RLS and workflow suite | Tenant isolation and every role and state rule that the SQL can prove (starting point: [rls-tests.sql](../04-data/rls-tests.sql), 561 checks) | NFR-SEC-002, NFR-MNT-003 |
 | SQL checks | Policy on every table, definer functions with empty search path, none executable by `public` or `anon`, no definer function taking a user ID argument, no `private` function executable by `authenticated` outside the allow-list, and a deployment check that the API gateway exposes only `public` (never `private`) on staging and production (tests T1.x, section 22 of the schema) | NFR-SEC-003 |
 | Secret scan | No key in the repository or the browser bundle. Only the public anon key is in the bundle | NFR-SEC-004 |
 | Dependency scan | High-severity findings fixed or accepted in writing within 14 days | NFR-SEC-008 |

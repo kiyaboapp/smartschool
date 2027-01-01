@@ -61,7 +61,7 @@ The first plan named `system-context.md`, `tech-stack.md`, `components.md`, `aut
 | File | Status | Purpose |
 |------|--------|---------|
 | [04-data/README.md](04-data/README.md) | Done | Data section overview, conventions, what was validated and how, decisions that differ from earlier pages, known gaps. |
-| [04-data/er-overview.md](04-data/er-overview.md) | Done | All 45 tables and their foreign keys, domain index. |
+| [04-data/er-overview.md](04-data/er-overview.md) | Done | All 50 tables and their foreign keys, domain index. |
 | [04-data/er-tenancy-identity.md](04-data/er-tenancy-identity.md) | Done | Schools, people, memberships, role assignments, delegations, support grants. |
 | [04-data/er-academic-structure.md](04-data/er-academic-structure.md) | Done | Years, terms, levels, streams, syllabus, timetable, holidays, duty roster. |
 | [04-data/er-students-enrolment.md](04-data/er-students-enrolment.md) | Done | Students and enrolment history. |
@@ -73,10 +73,11 @@ The first plan named `system-context.md`, `tech-stack.md`, `components.md`, `aut
 | [04-data/er-audit.md](04-data/er-audit.md) | Done | Review chains and events, audit log, idempotency receipts. |
 | [04-data/data-dictionary.md](04-data/data-dictionary.md) | Done | Every table and column: meaning, type, null, key, privacy class. |
 | [04-data/state-diagrams-reference.md](04-data/state-diagrams-reference.md) | Done | Where each state machine lives in the SQL, which function moves it, which test proves it. |
+| [04-data/derived-student-measures.md](04-data/derived-student-measures.md) | Done | Definition of every per-student measure, thresholds and settings keys, who may read them, edge cases, punctuality not measured. |
 | [04-data/retention-and-archive.md](04-data/retention-and-archive.md) | Done | Retention per table, archive job, deletion, exit, what is not built yet. |
 | [04-data/migration-strategy.md](04-data/migration-strategy.md) | Done | Tooling, versioning, expand and contract, rollback, seeding, import from the source schema. |
 | [04-data/schema.draft.sql](04-data/schema.draft.sql) | Done | One ordered draft schema. Ran on PostgreSQL 19.0 with a Supabase stub. |
-| [04-data/rls-tests.sql](04-data/rls-tests.sql) | Done | 468 checks: tenant isolation, roles, state machines, fallback approvers, school-time deadlines, support grants, storage, audit. All passed. |
+| [04-data/rls-tests.sql](04-data/rls-tests.sql) | Done | 561 checks: tenant isolation, roles, state machines, fallback approvers, school-time deadlines, support grants, storage, audit, student entity and derived measures. All passed. |
 
 The first plan named `data-model.md`, `retention-and-privacy.md` and `migrations.md`. Their content is in the ER files, `retention-and-archive.md` and `migration-strategy.md`.
 
@@ -90,12 +91,13 @@ The first plan named `data-model.md`, `retention-and-privacy.md` and `migrations
 | [05-ux/design-tokens-and-components.md](05-ux/design-tokens-and-components.md) | Done | Colour tokens with computed contrast ratios, status vocabulary, type scale, spacing, 48 dp targets, components. |
 | [05-ux/accessibility-and-low-end-devices.md](05-ux/accessibility-and-low-end-devices.md) | Done | WCAG 2.2 AA mapping, 2 GB RAM and 400 kbit/s budgets, data saver, sunlight and print. |
 | [05-ux/i18n-and-copy.md](05-ux/i18n-and-copy.md) | Done | Copy rules, formats, Kiswahili terms, role and reason labels, English and Kiswahili key table. |
-| [05-ux/screen-role-matrix.md](05-ux/screen-role-matrix.md) | Done | 97 screens against the 12 roles, generated from the wireframes. |
-| [05-ux/screens/README.md](05-ux/screens/README.md) | Done | How to read a screen, Kiswahili variants, index of 97 screens. |
+| [05-ux/screen-role-matrix.md](05-ux/screen-role-matrix.md) | Done | 108 screens against the 12 roles, generated from the wireframes. |
+| [05-ux/screens/README.md](05-ux/screens/README.md) | Done | How to read a screen, Kiswahili variants, index of 108 screens. |
 | [05-ux/screens/auth.md](05-ux/screens/auth.md) | Done | Sign in (EN, SW), reset, first sign-in, two-factor, school switch. |
 | [05-ux/screens/dashboards.md](05-ux/screens/dashboards.md) | Done | Twelve role dashboards. |
 | [05-ux/screens/admin.md](05-ux/screens/admin.md) | Done | Staff, roles, delegation, year and terms, streams, subjects, topics, timetable, cover, duty, holidays, student roll, student import, rollover. |
 | [05-ux/screens/platform.md](05-ux/screens/platform.md) | Done | Platform schools list, create school, school status. |
+| [05-ux/screens/students.md](05-ux/screens/students.md) | Done | Student list, profile and timeline, add and edit with guardians, status events, roll import, tick absentees, attendance history, at-risk list, derived card, flag dismissal, alert thresholds (EN, SW). |
 | [05-ux/screens/attendance.md](05-ux/screens/attendance.md) | Done | Class attendance form (EN, SW), status and correction, submission status, absent students, staff attendance, history. |
 | [05-ux/screens/lessons.md](05-ux/screens/lessons.md) | Done | Today's lessons, lesson form, weekly status, documents, compliance, My information. |
 | [05-ux/screens/review-and-followup.md](05-ux/screens/review-and-followup.md) | Done | Approval queue (EN, SW), review and return, missed-lesson list and case (EN, SW), make-up report, confirm or waive, Head comment. |
@@ -126,7 +128,7 @@ The first plan named `roadmap.md`, `work-breakdown.md`, `backlog.md`, `definitio
 | File | Status | Purpose |
 |------|--------|---------|
 | [07-quality/README.md](07-quality/README.md) | Done | Quality overview, what is proven and what is not, gates. |
-| [07-quality/acceptance-test-catalogue.md](07-quality/acceptance-test-catalogue.md) | Done | 114 acceptance tests with level and evidence. AT-001 to AT-059 reused, AT-060 to AT-094 and AT-101 to AT-120 added. Coverage of all 75 Must requirements. |
+| [07-quality/acceptance-test-catalogue.md](07-quality/acceptance-test-catalogue.md) | Done | 140 acceptance tests with level and evidence. AT-001 to AT-059 reused, AT-060 to AT-094, AT-101 to AT-120 and AT-121 to AT-146 (student register) added. Coverage of all 75 Must requirements. |
 | [07-quality/test-strategy.md](07-quality/test-strategy.md) | Done | Levels, tenant and role tests, state machines, mutation checks, offline, accessibility, PDF, data, defect severity. |
 | [07-quality/performance-test-plan.md](07-quality/performance-test-plan.md) | Done | Reference device and network, budgets with arithmetic, client and server scenarios, load test. |
 | [07-quality/security-review-checklist.md](07-quality/security-review-checklist.md) | Done | Pre-release checklist by layer, definer register review, penetration test scope. |

@@ -7,6 +7,7 @@ This catalogue lists every acceptance test of the product with its requirement l
 - **AT-087 to AT-094:** functional tests added after the review of the first version (head visibility, role grants, support grants, school-time deadlines, follow-up rules, staff attendance entry, Saturday schools). Defined here.
 - **AT-095 to AT-099:** reserved for functional tests found during the build.
 - **AT-101 to AT-120:** quality attribute tests for NFR targets (security, performance, availability, operations, maintainability). Defined here.
+- **AT-121 to AT-146:** student register tests (ADR-0018): name and status, guardians, role access by field, events, derived measures, thresholds, privacy and hosting gates. Defined in [acceptance-criteria.md](../02-requirements/acceptance-criteria.md) (Given, When, Then) and repeated in section 3a with level and evidence. They continue the numbering, because AT-095 to AT-099 stay reserved and AT-100 is unused.
 
 New IDs do not reuse or renumber any existing ID. Role codes, state names and names such as Asha and Juma follow the acceptance-criteria file. Test data baseline: School A "Mlimani Secondary" and School B "Bahari Secondary", as defined there.
 
@@ -25,7 +26,7 @@ New IDs do not reuse or renumber any existing ID. Role codes, state names and na
 
 Combined levels such as "E2E + Job" mean both parts are needed.
 
-**What "Suite evidence today" means.** It names the sections of the validated draft suite (468 checks on PostgreSQL 19.0 with a Supabase stub, see [04-data README](../04-data/README.md)) that already exercise the database rule. It is **not** a claim that the whole AT passes: where the level also names E2E, the user-visible part is still to be written. "none" means no check exists yet. "partial" means related checks exist but not the exact scenario. The mapping from tests to acceptance tests was done by reading the test labels and was not machine-checked (the SQL file does not cite AT IDs). Confirm it in WP-18 ([estimates.md](../06-delivery/estimates.md)).
+**What "Suite evidence today" means.** It names the sections of the validated draft suite (561 checks on PostgreSQL 19.0 with a Supabase stub, see [04-data README](../04-data/README.md)) that already exercise the database rule. It is **not** a claim that the whole AT passes: where the level also names E2E, the user-visible part is still to be written. "none" means no check exists yet. "partial" means related checks exist but not the exact scenario. The mapping from tests to acceptance tests was done by reading the test labels and was not machine-checked (the SQL file does not cite AT IDs). Confirm it in WP-18 ([estimates.md](../06-delivery/estimates.md)).
 
 ## 2. Tests AT-001 to AT-059 (from the requirements)
 
@@ -173,6 +174,39 @@ Combined levels such as "E2E + Job" mean both parts are needed.
 | AT-093 | FR-STF-001, FR-STF-002 | Given: A school has one discipline master. When: `deputy_head` enters and submits the discipline master's attendance, and tries one for a teacher. `school_admin` opens staff attendance. | The discipline master's row is saved and goes to `head_teacher` (the deputy is its author). The teacher's row is refused. `school_admin` sees daily counts and no rows or reasons. | SQL + E2E | T10.15 to T10.23 | R1 |
 | AT-094 | FR-ORG-007, BR-011 | Given: A school sets `working_days` to Monday to Saturday. When: Asha opens attendance for a Saturday in term, and for a Sunday. | Saturday is offered and Sunday is refused. Review deadlines count Saturday school hours. | SQL + E2E | T18.7 to T18.9 for the calendar and the deadline. The Saturday attendance form is not yet in the suite | R1 |
 
+## 3a. Student register tests AT-121 to AT-146
+
+Evidence names the checks T21.1 to T21.86 of [rls-tests.sql](../04-data/rls-tests.sql) (section 21, student entity) and earlier checks where they apply. "Gap" marks a scenario of the AT that the suite does not check yet.
+
+| ID | Covers | Steps | Expected | Level | Suite evidence today | Rel |
+|----|--------|-------|----------|-------|----------------------|-----|
+| AT-121 | FR-STU-001, BR-040, BR-016 | Given: `school_admin` adds a student with first name "Neema", middle name "Hassan", last name "Mtui", sex F and no date of birth. When: They save, then try to write the full name directly and to set the status to `transferred`. | The full name reads "Neema Hassan Mtui", built from the parts. A direct write of the full name or of the status is refused by the database. Sex accepts only M or F. The date of birth stays empty. | SQL + E2E | T21.1, T21.40, T21.41 | R1 |
+| AT-122 | FR-STU-002, BR-048, BR-017 | Given: Student S1 is enrolled in Form I A from 05-01-2025 and in Form II A from 05-01-2026, and Term 1 of 2026 runs from 05-01 to 27-03. When: The enrolment terms of S1 are read, and a second enrolment overlapping the first is attempted. | Each enrolment shows its form (from the level of its stream) and its term (from the dates). No term or form is typed. The overlapping enrolment is refused. | SQL | T21.47, T21.48 | R1 |
+| AT-123 | FR-STU-006, BR-042, BR-037 | Given: `school_admin` records a guardian for student S1. When: They enter the phone "0712 000 111", then "+255712000111", then mark a second guardian as primary while the first is primary, then enter a consent form number without a date, then link a guardian of School B. | The first phone is refused because E.164 is required. The second is saved. The second primary is refused while the first is active. The consent number without a date is refused. The guardian of School B cannot be linked to the student of School A. | SQL | T21.21 to T21.25 | R1 |
+| AT-124 | FR-STU-007, FR-STU-005 | Given: School A has guardians of students in Form II A (class teacher Asha) and Form II B (another class teacher), and Juma is `subject_teacher` in Form II A. When: `school_admin`, a discipline master, Asha, the Form II B class teacher, Juma, `chief_academic` and `storekeeper` each open the guardians. | `school_admin`, `head_teacher`, `deputy_head` and the discipline masters read every guardian of the school. Asha reads only the guardians of students on the roll of Form II A, and the Form II B class teacher only those of Form II B. Juma reads none, although he teaches in Form II A. `chief_academic`, `assistant_academic` and `storekeeper` read none. | SQL + E2E | T21.12 to T21.18. `head_teacher` and `deputy_head` are in the policy and not yet in the suite (gap) | R1 |
+| AT-125 | FR-STU-007, BR-042 | Given: Asha is class teacher of Form II A and reads the guardian of student S1. When: Asha tries to add a guardian and to change a phone number. Later `school_admin` records the transfer out of S1. | Both writes are refused. After the transfer out S1 is no longer on the roll, and Asha no longer reads that guardian. | SQL | T21.19, T21.20, T21.34 | R1 |
+| AT-126 | FR-STU-005, FR-STU-001, BR-001 | Given: School A has Form II A (class teacher Asha, subject teacher Juma), Form II B with its own class teacher, and a `duty_teacher` without another role. When: Each of them opens the student list. | Asha and Juma read only the students of Form II A. The Form II B class teacher reads none of Form II A. The `duty_teacher` without another role and the `storekeeper` read no student. | SQL + E2E | T2.8, T3.23, T3.28, T21.8 to T21.11. `duty_teacher`, `chief_academic` and `storekeeper` on the student table are not in the suite (gap) | R1 |
+| AT-127 | FR-STU-004, BR-040, BR-041 | Given: An active student has an open enrolment in Form I A. When: `school_admin` records, in order, promoted (05-12-2025), transfer out to "Bahari Secondary" (13-03-2026) and readmitted, then adds an enrolment with reason `readmission`. | After the transfer out the status is Transferred and the enrolment ended on 13-03-2026. Readmitted makes the status Active and does not reopen the roll. The enrolment with reason `readmission` puts the student back on the roll. The timeline lists admission, promotion, transfer out and readmission. The audit entries hold the kind and the states and no name. | SQL | T21.26, T21.31, T21.32, T21.36, T21.36b, T21.37, T21.46 | R1 |
+| AT-128 | FR-STU-004, BR-041 | Given: One student is active and another is transferred. When: `school_admin` tries readmitted for the active student, a second admission, promoted for the transferred student, an event dated tomorrow, an event dated before the last event, and a discontinuation without a reason. | Each attempt is refused with its own message (illegal transition, future event, event out of order, reason required). The students are unchanged. | SQL | T21.27 to T21.30, T21.33, T21.35, T21.35b | R1 |
+| AT-129 | FR-STU-004, BR-040 | Given: A student has recorded events. When: `school_admin` tries to update an event, delete an event, write the status, and create a student with no first event. A `class_teacher` tries to record an event. | Every attempt is refused. A new student is saved only as `active` with an admission or transfer-in event. Only `school_admin` records events. | SQL | T21.2, T21.3, T21.38 to T21.42 | R1 |
+| AT-130 | FR-STU-008, FR-STU-005 | Given: Student S1 of Form II A has events and enrolments. When: `school_admin`, `head_teacher`, `deputy_head`, Asha (class teacher), a discipline master and Juma (subject teacher) open the timeline of S1. | The first four read the events with their reasons. The discipline master and Juma read the enrolments and no events. | SQL + E2E | T21.43 to T21.45. `head_teacher` and `deputy_head` are in the policy and not yet in the suite (gap) | R1 |
+| AT-131 | FR-STU-003, FR-STU-014, FR-STU-006 | Given: A file of 42 rows for Form II A has 3 admission numbers that already exist, 2 rows with a missing name or a sex other than M or F, and 1 row with the same name and date of birth as a student with another admission number. When: `school_admin` previews the file, accepts the defaults (skip duplicates, import the possible duplicate) and confirms, then uploads the same file again. | The preview shows 36 new, 3 duplicate, 1 possible duplicate and 2 errors, with line numbers. Confirming loads 37 students, each with an admission event and an enrolment, and the guardians of the rows that have them. The second upload finds every admission number present and creates nothing. The file is not stored on the server. | E2E | none yet (T21.3 proves the first-event rule) | R1 |
+| AT-132 | FR-STU-010, BR-043, BR-045 | Given: Students D-01 to D-05 have 40 approved school days and the default thresholds. When: The measures are read. | D-01 has a streak of 4 and the flags consecutive absence and declining trend. D-02 has 100.0 and no flag. D-03 has 8 unexcused Mondays (weekday 1, share 100) and the flag truancy pattern, with a term rate of 80.0 that is not below the floor. D-04 has a rate of 75.0 and the flag low rate. D-05 has 70.0 against 100.0 before, a drop of 30.0, and the flag declining trend. | SQL | T21.49 to T21.54 | R1 |
+| AT-133 | FR-STU-009, BR-043, BR-009 | Given: Student S1 has a day in a submitted session that no reviewer has approved, and a day in an approved session whose revision waits. When: `deputy_head` opens the attendance history and the derived card of S1. | Only approved marks are listed and counted. The submitted day is absent. The figures of the last approved revision stay in force while the revision waits. | SQL + E2E | partial: the fixtures of T21.49 to T21.54 use approved sessions only. A check for a submitted session and a revising session is to be added (gap) | R1 |
+| AT-134 | FR-STU-010, BR-043, BR-047 | Given: The draft schema is built. When: The student attendance status values, the materialized views, the columns of the base tables and the text of the views are listed. | The status has four values and no `late`. No materialized view exists and no measure column exists in a base table. The views name the settings columns and contain no threshold number. | SQL | T21.5, T21.6, T21.7 | R1 |
+| AT-135 | FR-STU-011, BR-046 | Given: School A has four flagged students, one of whom is D-03. When: `deputy_head` opens the at-risk list, then `school_admin` records the transfer out of D-03, then the list is opened again. | The first list has four students with their reasons. The second has three: a student who left is not listed. The marks of D-03 stay readable for the live window. | SQL + E2E | T21.55, T21.83, T21.84 | R1 |
+| AT-136 | FR-STU-011, FR-STU-010, BR-043 | Given: School A has flags in stream D and in other streams, and School B has one flag. When: `deputy_head`, `head_teacher`, the class teacher of stream D, the class teacher of another stream, a subject teacher, `chief_academic` and the admin of School B open the at-risk list and the term rates. | `deputy_head` and `head_teacher` read the four flags of School A. The class teacher of stream D reads the flags of the own stream. The other class teacher, the subject teacher and `chief_academic` read none. School B reads only its own flag and School A reads none of School B. | SQL + E2E | T21.55 to T21.62 | R1 |
+| AT-137 | FR-STU-012, BR-046 | Given: A student has a flag and the class teacher of the stream reads it. When: The class teacher dismisses it with a reason of 5 characters, then with a real reason. A subject teacher tries to dismiss. Later an absence is approved for that student. | The short reason is refused. The real reason is saved with the date set by the database, and the flag shows as dismissed while the other flags do not. The subject teacher cannot dismiss, and another class teacher cannot read the dismissal. The flag returns in the list after the later absence is approved. | SQL + E2E | T21.76 to T21.80. The return after a later absence is E2E only (gap) | R1 |
+| AT-138 | FR-STU-013, BR-044 | Given: School A and School B both use the default of 3 consecutive absent days. When: `school_admin` of School A sets 5, then tries a value outside its range, a count above its window, and the settings of School B. `deputy_head` tries to change a threshold. | In School A the streak of 4 no longer raises the consecutive flag, and School B still flags its student. The out-of-range value, the count above the window, the change in School B and the change by `deputy_head` are refused. Each change is audited by field name. | SQL | T21.63 to T21.67, T21.70, T21.72 to T21.75 | R1 |
+| AT-139 | FR-STU-013, BR-045 | Given: Student D-04 was permitted on the 10 oldest of 40 days, so the rate is 75.0 and flagged low. When: `school_admin` sets `rate_excludes_excused` to true, and later back to false. | The rate becomes 100.0 (30 of 30) and the low-rate flag goes. With the setting back to false the rate is 75.0 and the flag returns. | SQL | T21.68, T21.69, T21.71 | R1 |
+| AT-140 | FR-PRV-003, NFR-PRI-010, BR-042 | Given: A student has two guardians, one of whom is also the guardian of a sibling, status events with a reason and another school name, and a flag dismissal. When: The operator runs the pseudonymisation of the student. | The name reads "Student" and a code, and the date of birth is cleared. The guardian links are deleted. The guardian without another child is deleted and the shared guardian stays. The events keep kind and dates and lose the reason and the other school name. The dismissal is deleted. The audit entry has no name. | SQL | T16.9, T21.85, T21.86 | R1 |
+| AT-141 | FR-STU-007, FR-PRV-004 | Given: A school has guardians with phone numbers. When: The absentee list, the student roll and the attendance report are exported, and the at-risk list is opened. | No export contains a guardian phone number. Exports carry the watermark and are logged. The at-risk list offers no export. | E2E | none yet | R1 |
+| AT-142 | NFR-PRI-009, BR-049 | Given: A school asks to import its real roll and the project runs on the free database plan. When: The stage gate checklist is checked before the import: paid plan with daily backups, the ADR-0006 gate, the signed processing agreement, a passed restore drill. | The import of real names is not allowed until every item has its evidence on file. Until then only synthetic names are loaded. A screenshot of the plan is kept. | Manual | Gate checklist in [pilot-plan.md](../06-delivery/pilot-plan.md) | R1 |
+| AT-143 | NFR-PRI-007 | Given: A rehearsal scenario: a class list was shown to a user of another school (severity B1). When: The team runs the breach plan with a stopwatch. | The head teacher of each affected school is told within 24 hours of awareness, the decision on notice is taken with the lawyer within 48 hours, and the notice is drafted within 72 hours. Times are logged. The document says the limits are internal policy. | Drill | Rehearsal log ([breach-notification-policy.md](../08-operations/breach-notification-policy.md)) | R1 |
+| AT-144 | NFR-AVA-006, NFR-AVA-007 | Given: A Stage 0 project with synthetic data and the scheduled dump to R2. When: The job runs for three days with one day skipped, the latest dump is restored to a fresh project, and the Stage 1 gate is checked. | Encrypted dumps appear in the private bucket, the alert fires when no dump succeeded in 30 hours, the restore works with a written result, and dumps older than 35 days are removed. The gate records the drill before any real data is loaded. | Job + Drill | none yet | R1 |
+| AT-145 | NFR-PER-006, NFR-PER-007, NFR-SCL-003 | Given: A seeded school has 1,500 students, 250 marked days a year for 3 years (1,125,000 mark rows), and a roll file of 1,500 rows. When: The student list, the at-risk list, one derived card and the import are timed online. | The student list opens in 2 s or less, the at-risk list in 3 s or less, the card in 1 s or less, the preview in 10 s or less and the load in 60 s or less. A file of 2,001 rows is refused. | Measured | none yet ([performance-test-plan.md](performance-test-plan.md)) | R1 |
+| AT-146 | FR-SCH-003, FR-STU-005, BR-001 | Given: Eight personas of School A and the admin of School B. When: Each persona reads the five new student tables and the five new student views. | School A personas read zero rows of School B. The admin of School B reads the rows of School B, so the check is not empty. | SQL | T21.81, T21.82 | R1 |
+
 ## 4. Quality attribute tests AT-101 to AT-120
 
 | ID | Covers | Steps | Expected | Level | Suite evidence today | Rel |
@@ -204,7 +238,7 @@ The suite evidence for the new tests is a judgment: rows with a SQL part say "pa
 
 ### 5.1 Must functional requirements
 
-Every requirement with priority Must in [functional.md](../02-requirements/functional.md) is listed with its tests. The check is automatic: **75 of 75** Must requirements have at least one test (NFR-MNT-003).
+Every requirement with priority Must in [functional.md](../02-requirements/functional.md) is listed with its tests. The check is automatic: **81 of 81** Must requirements have at least one test (NFR-MNT-003).
 
 | Requirement | Tests |
 |-------------|-------|
@@ -216,7 +250,7 @@ Every requirement with priority Must in [functional.md](../02-requirements/funct
 | FR-AUT-008 | AT-015 |
 | FR-SCH-001 | AT-015 |
 | FR-SCH-002 | AT-016 |
-| FR-SCH-003 | AT-001 |
+| FR-SCH-003 | AT-001, AT-146 |
 | FR-USR-001 | AT-011, AT-015 |
 | FR-USR-002 | AT-007 |
 | FR-USR-003 | AT-007, AT-008 |
@@ -231,9 +265,15 @@ Every requirement with priority Must in [functional.md](../02-requirements/funct
 | FR-ORG-005 | AT-019 |
 | FR-ORG-006 | AT-020 |
 | FR-ORG-007 | AT-020, AT-094 |
-| FR-STU-001 | AT-021 |
-| FR-STU-002 | AT-021 |
-| FR-STU-005 | AT-022 |
+| FR-STU-001 | AT-021, AT-121, AT-126 |
+| FR-STU-002 | AT-021, AT-122 |
+| FR-STU-003 | AT-060, AT-131 |
+| FR-STU-004 | AT-069, AT-127, AT-128, AT-129 |
+| FR-STU-005 | AT-022, AT-124, AT-126, AT-130, AT-146 |
+| FR-STU-006 | AT-123, AT-131 |
+| FR-STU-007 | AT-124, AT-125, AT-141 |
+| FR-STU-008 | AT-130 |
+| FR-STU-009 | AT-133 |
 | FR-ATT-001 | AT-023 |
 | FR-ATT-002 | AT-003 |
 | FR-ATT-003 | AT-024, AT-025 |
@@ -297,8 +337,11 @@ Every requirement with priority Must in [functional.md](../02-requirements/funct
 | FR-USR-008 | C | R2 | AT-084 |
 | FR-ORG-008 | S | R2 | AT-069 |
 | FR-ORG-009 | S | R2 | AT-082 |
-| FR-STU-003 | S | R1 | AT-060 |
-| FR-STU-004 | S | R2 | AT-069 |
+| FR-STU-010 | S | R1 | AT-132, AT-134, AT-136 |
+| FR-STU-011 | S | R1 | AT-135, AT-136 |
+| FR-STU-012 | S | R1 | AT-137 |
+| FR-STU-013 | S | R1 | AT-138, AT-139 |
+| FR-STU-014 | S | R1 | AT-131 |
 | FR-ATT-007 | S | R2 | AT-083 |
 | FR-ATT-011 | S | R1 | AT-061 |
 | FR-STF-003 | S | R1 | AT-062 |
@@ -321,8 +364,8 @@ Every requirement with priority Must in [functional.md](../02-requirements/funct
 | FR-SYN-004 | S | R2 | AT-080 |
 | FR-BOK-001 | S | R3 | AT-081 |
 | FR-BOK-002 | S | R3 | AT-081 |
-| FR-PRV-003 | S | R2 | AT-073 |
-| FR-PRV-004 | S | R2 | AT-073 |
+| FR-PRV-003 | S | R2 | AT-073, AT-140 |
+| FR-PRV-004 | S | R2 | AT-073, AT-141 |
 
 Should and Could requirements without a test: none.
 
@@ -348,18 +391,24 @@ Requirements without an automated or repeatable test are reviewed by a document 
 | NFR-PRI-004 | M | R1 | - | Signed agreement (L-06) |
 | NFR-PRI-005 | M | R1 | AT-117 | - |
 | NFR-PRI-006 | M | R1 | AT-056, AT-118 | - |
-| NFR-PRI-007 | M | R2 | - | Incident rehearsal ([monitoring-and-incidents.md](../08-operations/monitoring-and-incidents.md)) |
-| NFR-PRI-008 | M | R1 | - | Reviewed notice text (L-09) |
+| NFR-PRI-007 | M | R1 | AT-143 | Incident rehearsal ([monitoring-and-incidents.md](../08-operations/monitoring-and-incidents.md)) |
+| NFR-PRI-008 | M | R1 | AT-124, AT-126 | Reviewed notice text (L-09), DPIA ([data-protection-checklist-and-dpia.md](data-protection-checklist-and-dpia.md)) |
+| NFR-PRI-009 | M | R1 | AT-142 | - |
+| NFR-PRI-010 | M | R1 | AT-140 | - |
 | NFR-PER-001 | M | R1 | AT-107 | - |
 | NFR-PER-002 | M | R1 | AT-107 | - |
 | NFR-PER-003 | M | R1 | AT-108 | - |
 | NFR-PER-004 | S | R1 | AT-109 | - |
 | NFR-PER-005 | M | R1 | AT-108 | - |
+| NFR-PER-006 | S | R1 | AT-145 | - |
+| NFR-PER-007 | S | R1 | AT-145 | - |
 | NFR-AVA-001 | S | R2 | AT-120 | - |
 | NFR-AVA-002 | M | R1 | AT-111 | - |
 | NFR-AVA-003 | M | R1 | AT-111 | - |
 | NFR-AVA-004 | S | R2 | - | Runbook rule |
-| NFR-AVA-005 | M | R1 | - | Plan screenshot in the pilot preconditions |
+| NFR-AVA-005 | M | R1 | AT-142 | Plan screenshot in the pilot preconditions |
+| NFR-AVA-006 | M | R1 | AT-144 | - |
+| NFR-AVA-007 | M | R1 | AT-144 | - |
 | NFR-USE-001 | M | R1 | AT-114 | - |
 | NFR-USE-002 | M | R2 | - | Device matrix in the [performance test plan](performance-test-plan.md) |
 | NFR-USE-003 | M | R1 | AT-115 | - |
@@ -379,14 +428,33 @@ Requirements without an automated or repeatable test are reviewed by a document 
 | NFR-COS-002 | C | R2 | AT-077 | - |
 | NFR-SCL-001 | S | R2 | AT-110 | - |
 | NFR-SCL-002 | S | R2 | AT-110 | - |
+| NFR-SCL-003 | S | R2 | AT-145 | - |
 
 Non-functional requirements with neither a test nor a check: none.
+
+### 5.4 Student business rules BR-040 to BR-049
+
+Every business rule of the student register has at least one test.
+
+| Rule | Tests |
+|------|-------|
+| BR-040 | AT-121, AT-127, AT-129 |
+| BR-041 | AT-127, AT-128 |
+| BR-042 | AT-123, AT-125, AT-140 |
+| BR-043 | AT-132, AT-133, AT-134, AT-136 |
+| BR-044 | AT-138 |
+| BR-045 | AT-132, AT-139 |
+| BR-046 | AT-135, AT-137 |
+| BR-047 | AT-134 |
+| BR-048 | AT-122 |
+| BR-049 | AT-142 |
+
 
 ## 6. Counts
 
 | Measure | Value |
 |---|---|
-| Tests in the catalogue | 114 (59 baseline, 35 new functional, 20 quality) |
+| Tests in the catalogue | 140 (59 baseline, 57 new functional, 24 quality) |
 | Baseline tests whose level is SQL only | 25 |
 | Baseline tests with a SQL part (SQL, or SQL + E2E) | 41 |
 | Baseline tests that need E2E, Job or other work and have no SQL part | 18 |
