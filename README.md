@@ -67,7 +67,7 @@ docs/
   00-source-review.md          critique of the source SRS and traceability
   01-vision-and-scope/         vision, goals, personas, Tanzania context, assumptions, questions, glossary
   02-requirements/             FR, NFR, roles, state machines, business rules, acceptance tests
-  03-architecture/             system design, security, offline, deployment        (planned)
+  03-architecture/             containers, tenancy, auth, offline, security, privacy, cost
   04-data/                     data model, draft SQL schema, RLS tests, retention  (planned)
   05-ux/                       wireframes (ASCII, English and Swahili), flows      (planned)
   06-delivery/                 process, estimates, pilot, training, legal checklist (planned)

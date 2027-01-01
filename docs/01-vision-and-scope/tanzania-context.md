@@ -57,10 +57,10 @@ Consequences for the design: NFR-PRI-001 to NFR-PRI-008, BR-012, BR-018, FR-PRV-
 
 | Fact | Source | Confidence |
 |------|--------|------------|
-| The source plans Supabase (managed PostgreSQL) for production. Supabase publishes a list of hosting regions. In the page text retrieved, regions listed were in North America, Europe, and Asia-Pacific, and no region in Tanzania. An African region was not seen in the extracted text. | [Supabase regions](https://supabase.com/docs/guides/platform/regions), retrieved 2027-01-01 (text extract was partial) | Low to Medium. Re-check before deciding. |
+| The source plans Supabase (managed PostgreSQL) for production. Supabase lists project regions in North America (5), Europe (6: Ireland, London, Paris, Frankfurt, Zurich, Stockholm), Asia and Pacific (Mumbai, Singapore, Tokyo, Seoul, Sydney) and South America (Sao Paulo). **No region in Africa and none in Tanzania.** A project region cannot be changed after creation. Full list and analysis in [ADR-0006](../decisions/0006-hosting-and-data-residency.md). | [Supabase regions](https://supabase.com/docs/guides/platform/regions), full page read 2027-01-01 | High |
 | If a hosting region is outside Tanzania, cross-border transfer rules in section 5 apply. | PDPC page above | High for the rule, **verify with a lawyer** for how it applies |
 
-Decision pending: hosting provider and region, with a lawyer's note (OQ-002, NFR-PRI-003). A later ADR records it.
+Decision pending: hosting provider and region, with a lawyer's note (OQ-002, NFR-PRI-003). [ADR-0006](../decisions/0006-hosting-and-data-residency.md) is Proposed and records the gate.
 
 ## 7. Multi-country versus Tanzania only
 

@@ -40,16 +40,20 @@ Path names are relative to `docs/`.
 
 | File | Status | Purpose |
 |------|--------|---------|
-| `03-architecture/README.md` | Planned | Overview and reading order for this section. |
-| `03-architecture/system-context.md` | Planned | Context and container diagrams, actors, external systems. |
-| `03-architecture/tech-stack.md` | Planned | Chosen stack with alternatives and exit costs. |
-| `03-architecture/components.md` | Planned | Web app, Android shell, API and database functions, storage, jobs. |
-| `03-architecture/auth-and-tenancy.md` | Planned | Identity, sessions, two-factor, tenant isolation and row level security design. |
-| `03-architecture/offline-sync.md` | Planned | Draft storage, idempotent submit, conflict rules. |
-| `03-architecture/notifications.md` | Planned | In-app, push and optional SMS, with cost caps. |
-| `03-architecture/reporting-and-pdf.md` | Planned | Report generation, evening report job, PDF and merge. |
-| `03-architecture/security-and-threat-model.md` | Planned | Assets, threats, controls, SECURITY DEFINER rules. |
-| `03-architecture/deployment.md` | Planned | Environments, scripted setup, rollback, hosting location options. |
+| [03-architecture/README.md](03-architecture/README.md) | Done | Overview, reading order, working table names. |
+| [03-architecture/context-and-containers.md](03-architecture/context-and-containers.md) | Done | Context, container and database-internal diagrams, deployment view, example data flow. |
+| [03-architecture/authorization-and-tenancy.md](03-architecture/authorization-and-tenancy.md) | Done | Tenant key, composite keys, RLS pattern, review function, SECURITY DEFINER rules, platform admin. |
+| [03-architecture/identity-and-auth.md](03-architecture/identity-and-auth.md) | Done | Identifiers, sign-in, reset paths, two-factor, sessions. |
+| [03-architecture/offline-first-and-sync.md](03-architecture/offline-first-and-sync.md) | Done | Local store, idempotency keys, conflict rules per entity, sync states, clock skew, sequences. |
+| [03-architecture/notifications.md](03-architecture/notifications.md) | Done | In-app, push and SMS, quiet hours, evening report scheduling, cost caps. |
+| [03-architecture/reports-and-pdf.md](03-architecture/reports-and-pdf.md) | Done | Report computation, PDF options, fonts, merge. |
+| [03-architecture/file-storage.md](03-architecture/file-storage.md) | Done | Buckets, paths, policies, upload flow, validation. |
+| [03-architecture/audit-and-logging.md](03-architecture/audit-and-logging.md) | Done | Audit log design, soft delete, what logs must never hold. |
+| [03-architecture/security-and-threat-model.md](03-architecture/security-and-threat-model.md) | Done | Assets, trust boundaries, STRIDE table, gaps. |
+| [03-architecture/privacy-and-data-protection.md](03-architecture/privacy-and-data-protection.md) | Done | Data inventory, children's data, retention, processors, breach flow. |
+| [03-architecture/scalability-and-cost.md](03-architecture/scalability-and-cost.md) | Done | Volumes, indexing, scaling steps, verified price inputs. |
+
+The first plan named `system-context.md`, `tech-stack.md`, `components.md`, `auth-and-tenancy.md`, `offline-sync.md`, `reporting-and-pdf.md` and `deployment.md`. Their content is now in the files above, in [ADR-0005](decisions/0005-tech-stack.md) (stack) and in the delivery section (environments, later pass).
 
 ## 04 Data
 
@@ -122,24 +126,27 @@ Path names are relative to `docs/`.
 
 | File | Status | Purpose |
 |------|--------|---------|
+| [decisions/README.md](decisions/README.md) | Done | ADR index, status meanings, open conditions. |
 | [decisions/0000-template.md](decisions/0000-template.md) | Done | ADR template. |
 | [decisions/0001-docs-only-first.md](decisions/0001-docs-only-first.md) | Done | Documentation first, no code yet. |
 | [decisions/0002-canonical-role-model.md](decisions/0002-canonical-role-model.md) | Done | Roles are duties, not titles. |
 | [decisions/0003-fallback-approver-design.md](decisions/0003-fallback-approver-design.md) | Done | Fallback without deadlock. |
 | [decisions/0004-not-entered-semantics.md](decisions/0004-not-entered-semantics.md) | Done | Not entered is not Not taught. |
-| `decisions/0005-tech-stack.md` | Planned | Planned. Front end, backend platform, Android shell. |
-| `decisions/0006-hosting-and-data-residency.md` | Planned | Planned. Location and cross-border transfer. |
-| `decisions/0007-tenant-isolation.md` | Planned | Planned. Row level security design and test rule. |
-| `decisions/0008-identity-and-two-factor.md` | Planned | Planned. Identifiers, reset, two-factor. |
-| `decisions/0009-offline-sync.md` | Planned | Planned. Drafts and conflict rules, release R2. |
-| `decisions/0010-student-and-enrolment-model.md` | Planned | Planned. Roll and enrolment history. |
-| `decisions/0011-retention-and-archive.md` | Planned | Planned. Depends on OQ-006. |
-| `decisions/0012-reports-and-pdf.md` | Planned | Planned. Where reports and PDFs are generated. |
-| `decisions/0013-notification-channels.md` | Planned | Planned. In-app, push, optional SMS. |
+| [decisions/0005-tech-stack.md](decisions/0005-tech-stack.md) | Done | Stack choices with alternatives, Capacitor versus PWA, exit plan. |
+| [decisions/0006-hosting-and-data-residency.md](decisions/0006-hosting-and-data-residency.md) | Done | Proposed. Regions, no African region, PDPC cross-border permit gate. |
+| [decisions/0007-tenant-isolation.md](decisions/0007-tenant-isolation.md) | Done | Shared database, RLS, composite keys, test rule, Tanzania only. |
+| [decisions/0008-identity-and-two-factor.md](decisions/0008-identity-and-two-factor.md) | Done | Identifiers, reset paths, TOTP two-factor, recovery. |
+| [decisions/0009-offline-sync.md](decisions/0009-offline-sync.md) | Done | Drafts, idempotency, conflict rules, store choice. Release R2. |
+| [decisions/0010-student-and-enrolment-model.md](decisions/0010-student-and-enrolment-model.md) | Done | Students, enrolment history, derived attendance totals. |
+| [decisions/0011-retention-and-archive.md](decisions/0011-retention-and-archive.md) | Done | Live, archive and deleted tiers. Periods provisional (OQ-006). |
+| [decisions/0012-reports-and-pdf.md](decisions/0012-reports-and-pdf.md) | Done | Figures in the database, print, client PDF, server merge. |
+| [decisions/0013-notification-channels.md](decisions/0013-notification-channels.md) | Done | In-app, push, optional SMS, quiet hours, evening report. |
+| [decisions/0014-time-zone-handling.md](decisions/0014-time-zone-handling.md) | Done | Africa/Dar_es_Salaam, UTC+3, no DST, server decides today. |
+| [decisions/0015-soft-delete-and-audit.md](decisions/0015-soft-delete-and-audit.md) | Done | Versions, soft delete, append-only audit log. |
 
 ## Counts
 
-20 of 76 files are done. Update this table when a planned file is created.
+44 of 81 files are done. Update this table when a planned file is created.
 
 ## ID schemes
 
