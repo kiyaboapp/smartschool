@@ -21,7 +21,7 @@ Path names are relative to `docs/`.
 | [01-vision-and-scope/personas.md](01-vision-and-scope/personas.md) | Done | Who uses it, by role. |
 | [01-vision-and-scope/tanzania-context.md](01-vision-and-scope/tanzania-context.md) | Done | Education structure, devices, SMS and mobile money, PDPA 2022, hosting. Sources and confidence levels. |
 | [01-vision-and-scope/assumptions.md](01-vision-and-scope/assumptions.md) | Done | AS-01 to AS-16. |
-| [01-vision-and-scope/open-questions.md](01-vision-and-scope/open-questions.md) | Done | OQ-001 to OQ-022 with recommended defaults. |
+| [01-vision-and-scope/open-questions.md](01-vision-and-scope/open-questions.md) | Done | OQ-001 to OQ-029 with recommended defaults. |
 | [01-vision-and-scope/glossary.md](01-vision-and-scope/glossary.md) | Done | English, Swahili, definition. |
 
 ## 02 Requirements
@@ -59,13 +59,25 @@ The first plan named `system-context.md`, `tech-stack.md`, `components.md`, `aut
 
 | File | Status | Purpose |
 |------|--------|---------|
-| `04-data/README.md` | Planned | Data section overview, conventions. |
-| `04-data/data-model.md` | Planned | Entity relationship diagrams by domain. |
-| `04-data/schema.draft.sql` | Planned | One ordered draft schema, validated on a real PostgreSQL. |
-| `04-data/rls-tests.sql` | Planned | Tenant isolation and role smoke tests for the draft schema. |
-| `04-data/data-dictionary.md` | Planned | Every table and column: meaning, type, privacy class. |
-| `04-data/retention-and-privacy.md` | Planned | Retention schedule, archive, deletion, audit content. |
-| `04-data/migrations.md` | Planned | Migration rules, idempotence, rollback, seed data. |
+| [04-data/README.md](04-data/README.md) | Done | Data section overview, conventions, what was validated and how, decisions that differ from earlier pages, known gaps. |
+| [04-data/er-overview.md](04-data/er-overview.md) | Done | All 44 tables and their foreign keys, domain index. |
+| [04-data/er-tenancy-identity.md](04-data/er-tenancy-identity.md) | Done | Schools, people, memberships, role assignments, delegations, support grants. |
+| [04-data/er-academic-structure.md](04-data/er-academic-structure.md) | Done | Years, terms, levels, streams, syllabus, timetable, holidays, duty roster. |
+| [04-data/er-students-enrolment.md](04-data/er-students-enrolment.md) | Done | Students and enrolment history. |
+| [04-data/er-attendance.md](04-data/er-attendance.md) | Done | Attendance sessions, marks, approved summaries, staff attendance. |
+| [04-data/er-teaching.md](04-data/er-teaching.md) | Done | Lesson records and exercises. |
+| [04-data/er-followup-compensation.md](04-data/er-followup-compensation.md) | Done | Missed-lesson cases and their history. |
+| [04-data/er-documents.md](04-data/er-documents.md) | Done | Lesson plans and schemes of work with versions. |
+| [04-data/er-communications.md](04-data/er-communications.md) | Done | Announcements, duty reports, notifications, delivery queue. |
+| [04-data/er-audit.md](04-data/er-audit.md) | Done | Review chains and events, audit log, idempotency receipts. |
+| [04-data/data-dictionary.md](04-data/data-dictionary.md) | Done | Every table and column: meaning, type, null, key, privacy class. |
+| [04-data/state-diagrams-reference.md](04-data/state-diagrams-reference.md) | Done | Where each state machine lives in the SQL, which function moves it, which test proves it. |
+| [04-data/retention-and-archive.md](04-data/retention-and-archive.md) | Done | Retention per table, archive job, deletion, exit, what is not built yet. |
+| [04-data/migration-strategy.md](04-data/migration-strategy.md) | Done | Tooling, versioning, expand and contract, rollback, seeding, import from the source schema. |
+| [04-data/schema.draft.sql](04-data/schema.draft.sql) | Done | One ordered draft schema. Ran on PostgreSQL 19.0 with a Supabase stub. |
+| [04-data/rls-tests.sql](04-data/rls-tests.sql) | Done | 373 checks: tenant isolation, roles, state machines, fallback approvers, storage, audit. All passed. |
+
+The first plan named `data-model.md`, `retention-and-privacy.md` and `migrations.md`. Their content is in the ER files, `retention-and-archive.md` and `migration-strategy.md`.
 
 ## 05 UX
 
@@ -146,7 +158,7 @@ The first plan named `system-context.md`, `tech-stack.md`, `components.md`, `aut
 
 ## Counts
 
-44 of 81 files are done. Update this table when a planned file is created.
+61 of 91 files are done. Update this table when a planned file is created.
 
 ## ID schemes
 

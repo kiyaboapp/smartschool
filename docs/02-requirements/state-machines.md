@@ -17,6 +17,7 @@ stateDiagram-v2
     Returned --> Submitted : resubmit [changes saved] by class_teacher
     Approved --> Revising : request correction [reason required] by class_teacher
     Revising --> Approved : approve revision [G-NSR and G-ELIG] by reviewer
+    Revising --> Approved : reject revision [reason required and G-ELIG] by reviewer
     Revising --> Approved : withdraw revision by class_teacher
     Approved --> [*]
 ```
@@ -24,7 +25,7 @@ stateDiagram-v2
 Notes:
 - The **reviewer** is `senior_discipline`, falling back per [section 5](#5-fallback-approver-design).
 - "All students marked" means every student on the stream roll has exactly one status: present, truant, permitted or sick. Totals are derived, so a mismatch between names and counts cannot be saved (BR-006).
-- `Revising` keeps the last approved figures effective in reports until the revision is approved (BR-009). Reports show a "revision pending" badge.
+- `Revising` keeps the last approved figures effective in reports until the revision is approved (BR-009). Reports show a "revision pending" badge. A rejected or withdrawn revision leaves the approved figures in force and the rejected marks stay as history (added with the data model, see [state-diagrams-reference.md](../04-data/state-diagrams-reference.md)).
 - There is no stored state "Not entered". See section 6.
 
 ## 2. Lesson record (one per timetable period occurrence)
@@ -38,6 +39,7 @@ stateDiagram-v2
     Returned --> Submitted : resubmit by author
     Approved --> Revising : edit approved record [reason required] by author
     Revising --> Approved : approve revision [G-NSR and G-ELIG] by reviewer
+    Revising --> Approved : reject revision [reason required and G-ELIG] by reviewer
     Revising --> Approved : withdraw revision by author
     Approved --> [*]
 ```

@@ -14,7 +14,7 @@ The source relied on RLS plus many definer helpers, with policy bugs (for exampl
 
 ## 2. Tenant key on every row
 
-Every table that belongs to a school has `school_id uuid not null references schools(id)`. Only these tables have no `school_id`: `schools` itself (its `id` is the tenant), the platform admin list, and lookup tables with no school data (country list, enumerations).
+Every table that belongs to a school has `school_id uuid not null references schools(id)`. Only these tables have no `school_id`: `schools` itself (its `id` is the tenant), the platform admin list, lookup tables with no school data (`review_chains`), and person-scoped tables that belong to a person and not to one school (`profiles`, `profile_contacts`, `recovery_codes`, `device_tokens`). The data section lists them in [04-data/README.md](../04-data/README.md) section 2.
 
 ### Composite keys carry the tenant
 

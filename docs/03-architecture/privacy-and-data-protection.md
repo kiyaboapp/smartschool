@@ -38,7 +38,7 @@ Classes: **P1** staff contact and account data. **P2** child identity (name, sex
 
 | Principle | Design measure |
 |-----------|----------------|
-| Purpose limitation | Every field has a purpose in the data dictionary (`docs/04-data`, created in the next pass). A field without a purpose is not added (NFR-PRI-002) |
+| Purpose limitation | Every field has a purpose in the [data dictionary](../04-data/data-dictionary.md). A field without a purpose is not added (NFR-PRI-002) |
 | Data minimisation | Attendance status is four values. No diagnosis, no photos, no guardian numbers in R1 and R2. Guardian phone numbers are an open question for R3 (OQ-015) |
 | Need to know | Absentee names only for roles in the matrix. Counts to more roles than names. Head sees approved only |
 | Accuracy | Corrections by revision with history. Students' details editable by `school_admin` and stream roll roles |

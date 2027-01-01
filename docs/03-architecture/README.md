@@ -33,7 +33,7 @@ Decisions and their alternatives are in [decisions](../decisions/README.md). Thi
 
 ## Working table names
 
-Table and function names used in this section are working names. The authoritative names and columns come from the data section (`docs/04-data`, created in the next pass) and from the SQL draft. The concepts below are fixed by the requirements and the ADRs.
+Table and function names used in this section were working names when it was written. The authoritative names and columns are now in the data section ([04-data](../04-data/README.md)) and the validated SQL draft. The differences are listed in [04-data/README.md](../04-data/README.md) section 5. The concepts below are fixed by the requirements and the ADRs.
 
 | Domain | Tables (working names) |
 |--------|------------------------|
