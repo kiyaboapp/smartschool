@@ -41,8 +41,8 @@ erDiagram
         timestamptz updated_at
     }
     lesson_records ||--o| exercises : "lesson_record_id"
-    lesson_records ||--o| lesson_followups : "lesson_record_id"
     lesson_records |o--o{ lesson_followups : "makeup_lesson_record_id"
+    lesson_records ||--o| lesson_followups : "lesson_record_id"
     timetable_slots ||--o{ lesson_records : "slot_id"
     topics |o--o{ lesson_records : "topic_id"
     subtopics |o--o{ lesson_records : "subtopic_id"
@@ -63,7 +63,7 @@ erDiagram
 - There is no "not entered" row. Not entered is derived: a period that has ended on a school day with no record (ADR-0004, state-machines.md section 6). Reports must never merge it with `not_taught`.
 - The content of an approved record is immutable for users. A correction stores the proposed content in `pending_revision`, sets the status to `revising`, and keeps the approved columns effective. On approval the content is applied and the pending value is cleared.
 - The constraint `(status = revising) = (pending_revision is not null)` keeps both in step. A revision that would turn a missed lesson into a taught one is blocked while a follow-up case exists.
-- Head teacher and leadership figures use rows where `approved_at` is set. `approved_at` survives a later `revising` state, which matches "the last approved version stays effective".
+- The head reads a record when `status = approved`, or when it is under review (`submitted` or `revising`) and the head is an eligible reviewer now (`private.can_review_now`). The policy does not test `approved_at`: that column survives a `revising` state and would expose `pending_revision` and `revision_reason` to the head. The trade-off is that a lesson with a pending revision disappears from the head's list until it reaches the head's level.
 - `exercises` is 1:1 with a lesson record and only holds compliance flags. A check rejects an impossible combination (no exercise given but marked).
 
 Back to the [data section](README.md).

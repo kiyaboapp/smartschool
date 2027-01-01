@@ -23,7 +23,7 @@ Recommended reading of the tool choice: it follows ADR-0005 (Supabase). If the h
 4. **Every migration passes the same gates in CI,** on a fresh database and on a database upgraded from the previous release:
    1. The script runs without error ([validated run](README.md#3-what-was-validated-and-how)).
    2. The self-check at the end of [schema.draft.sql](schema.draft.sql) (forced RLS, tenant floor, invoker views) is repeated after each migration, as a separate file so that later migrations do not have to copy it.
-   3. [rls-tests.sql](rls-tests.sql) passes (373 checks at this draft).
+   3. [rls-tests.sql](rls-tests.sql) passes (468 checks at this draft).
    4. The cross-check of dictionary, ER diagrams and SQL passes ([README.md](README.md#4-cross-check-between-sql-dictionary-and-diagrams)).
    5. A lint lists every `security definer` function and fails when one lacks `set search_path = ''`, is executable by `public` or `anon`, or has a parameter named like a user id (tests T1.6 to T1.10 are that lint, run against the catalog).
 5. **Release tags.** The release (R1, R2, R3) is recorded as a comment in the last migration of the release and in the migration file name prefix of the roadmap, not in the database.
@@ -88,7 +88,7 @@ Source table names and role names below come from the planning digest of the SRS
 | `timetable` | `periods`, `timetable_slots` | The source has no period grid table. Derive periods from distinct start and end times. Clashes that the old schema allowed will be rejected by the exclusion constraints and must be fixed by a person |
 | `holidays`, `duty_roster` | same names | Direct. Duty rows that overlap for one person are rejected |
 | `attendance` | `attendance_sessions` plus marks | **Not importable as marks.** The source has counts and free-text names, not students. Import only as approved historic summaries with `attendance_summaries` rows if the totals per sex and status are present, and `attendance_sessions` rows with no marks. Reports for that period show counts only. Free-text absentee names are **not** imported (privacy, no student identity) |
-| `absent_students` | none | Dropped. Names without identity cannot be matched to the roll |
+| `absent_students` | none, or `absentee_followups` | Names without identity cannot be matched to the roll, so the rows are dropped. Follow-up fields (contact, outcome, next action) are imported into `absentee_followups` only when the row can be matched to a student on the approved roll and to an approved session |
 | `staff_attendance`, `staff_absences` | `staff_attendance` | Map presence. The source allowed self-entry, which the new constraint forbids, so rows with the same person as author need `entered_by` set to the import operator |
 | `lesson_records` | `lesson_records`, `exercises` | Outcome and reason map directly. `entered_by` and teacher were one field in the source. Set both to that person. Records pending review in the source are imported as `draft` for the teacher to resubmit, not as approved |
 | `lesson_followups` | `lesson_followups`, `followup_events` | State map: pending to recorded, explanation to explanation_received, promised to promised, compensated to compensated, closed to closed. Promise history is lost except the last value |

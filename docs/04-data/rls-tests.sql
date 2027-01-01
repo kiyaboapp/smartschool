@@ -375,6 +375,36 @@ select tests.is_true('T1.13 audit partitions are locked for users',
               where n.nspname = 'public' and c.relispartition and c.relkind = 'r'
                 and (has_table_privilege('authenticated', c.oid, 'select') or not c.relrowsecurity)));
 
+select tests.is_true('T1.14 authenticated can execute exactly the allow-listed helpers in schema private (no more, no fewer)',
+  (select array_agg(p.proname::text order by p.proname) from pg_proc p
+    where p.pronamespace = 'private'::regnamespace and has_function_privilege('authenticated', p.oid, 'execute'))
+  = (select array_agg(x order by x) from unnest(array['my_school_ids','readable_school_ids','my_membership','has_role','has_any_role','is_on_duty',
+      'is_platform_admin','aal_is2','my_stream_ids','is_class_teacher_of','student_in_my_streams','can_read_document',
+      'document_visible','has_support_grant','mode_allows_entry','my_school_today','can_review_now','is_discipline_master',
+      'can_read_teaching_object','can_upload_teaching_object','is_my_tmp_object','is_my_export_object']) x));
+select tests.is_true('T1.15 helpers that take any school id without checking the caller are closed (finding 5)',
+  not has_function_privilege('authenticated', 'private.roll_on(uuid,uuid,date)', 'execute')
+  and not has_function_privilege('authenticated', 'private.school_today(uuid)', 'execute')
+  and not has_function_privilege('authenticated', 'private.is_school_day(uuid,date)', 'execute')
+  and not has_function_privilege('authenticated', 'private.school_deadline(uuid,timestamptz,integer)', 'execute')
+  and not has_function_privilege('authenticated', 'private.role_holders(uuid,app_role)', 'execute')
+  and not has_function_privilege('authenticated', 'private.review_eligibility(uuid,review_record_type,uuid[],timestamptz,timestamptz)', 'execute'));
+select tests.is_true('T1.16 anon has no usage on schema private and no function anywhere',
+  not has_schema_privilege('anon', 'private', 'usage') and not has_schema_privilege('public', 'private', 'usage'));
+-- The lint of section 22 must catch a function that a platform default made executable by anon (finding 6). The Supabase
+-- default is simulated here, the stub has none. The same query as in section 22 is run against the probe.
+alter default privileges in schema public grant execute on functions to anon;
+create function public.zz_lint_probe() returns int language sql as $$ select 1 $$;
+select tests.is_true('T1.17 a function created under a schema default for anon is found by the function lint',
+  exists (select 1 from pg_proc p where p.pronamespace in ('public'::regnamespace, 'private'::regnamespace) and p.proname = 'zz_lint_probe'
+          and has_function_privilege('anon', p.oid, 'execute')));
+drop function public.zz_lint_probe();
+alter default privileges in schema public revoke execute on functions from anon;
+select tests.is_true('T1.18 after the migration no schema default grants function execute to anon or authenticated (trivially true on the stub, meaningful on Supabase)',
+  not exists (select 1 from pg_default_acl d, aclexplode(d.defaclacl) a
+              where d.defaclobjtype = 'f' and d.defaclnamespace in ('public'::regnamespace, 'private'::regnamespace)
+                and a.grantee in (select oid from pg_roles where rolname in ('anon','authenticated'))));
+
 -- =============================================================================
 -- T2. Tenant isolation: school A cannot read or write school B
 -- =============================================================================
@@ -434,6 +464,12 @@ select tests.err('T2.12 a membership of school A cannot hold a role assignment w
   'violates foreign key');
 
 -- anon
+select tests.act('ct_b1');
+select tests.err('T2.9c a school B user cannot ask school A for its roll (private.roll_on is closed)',
+  format($q$select * from private.roll_on(%L, %L, current_date)$q$, tests.id('school_a'), tests.id('str_a1')), 'permission denied');
+select tests.err('T2.9d nor for the school calendar of school A', format($q$select private.is_school_day(%L, current_date)$q$, tests.id('school_a')), 'permission denied');
+select tests.rows('T2.9e the guarded today helper answers nothing for a foreign school', format($q$select 1 from (select private.my_school_today(%L) d) x where d is not null$q$, tests.id('school_a')), 0);
+select tests.rows('T2.9f and can_review_now is false for a foreign school', format($q$select 1 from (select private.can_review_now(%L, 'attendance', '{}', now()) b) x where b$q$, tests.id('school_a')), 0);
 select tests.act_anon();
 select tests.err('T2.13 anon cannot read schools', 'select 1 from public.schools', 'permission denied');
 select tests.err('T2.14 anon cannot call a workflow function',
@@ -675,42 +711,54 @@ select tests.err('T6.9 a class teacher cannot create a delegation for a senior',
 reset role;
 delete from public.delegations;
 
--- timeout: level 2 after 3 hours, level 3 after 24 hours, override after 48 hours
+-- Timeouts count SCHOOL hours (docs/02-requirements/state-machines.md section 5). The real clock and calendar are
+-- unpredictable (night, weekend), so these integration tests use a submission 10 days back and a school override that
+-- closes or opens each level. The defaults and the counting itself are tested in T18.
+reset role;
+update public.school_settings set sla_hours_override = '{"attendance":{"2":1,"3":3000,"4":6000}}' where school_id = tests.id('school_a');
 select tests.act('ct_a2');
 select tests.keep('sess_a2_d1', (public.open_attendance(gen_random_uuid(), tests.id('str_a2'), tests.d(1)) ->> 'session_id')::uuid);
 select public.submit_attendance(gen_random_uuid(), tests.id('sess_a2_d1'));
 reset role;
-update public.attendance_sessions set submitted_at = now() - interval '4 hours' where id = tests.id('sess_a2_d1');
+update public.attendance_sessions set submitted_at = now() - interval '10 days' where id = tests.id('sess_a2_d1');
 select tests.act('deputy_a');
-select tests.err('T6.10 after 4 hours level 3 is still closed', format($q$select public.review_attendance(%L, %L, 'approve', null, 1)$q$, gen_random_uuid(), tests.id('sess_a2_d1')), 'not_yet_eligible');
+select tests.err('T6.10 level 2 is open but level 3 is still closed', format($q$select public.review_attendance(%L, %L, 'approve', null, 1)$q$, gen_random_uuid(), tests.id('sess_a2_d1')), 'not_yet_eligible');
 select tests.act('senior_a');
 select tests.jfield('T6.11 level 1 may always act', format($q$select public.review_attendance(%L, %L, 'return', 'Check the register again please', 1)$q$, gen_random_uuid(), tests.id('sess_a2_d1')), 'status', 'returned');
 select tests.act('ct_a2');
 select public.submit_attendance(gen_random_uuid(), tests.id('sess_a2_d1'));
 reset role;
-update public.attendance_sessions set submitted_at = now() - interval '4 hours' where id = tests.id('sess_a2_d1');
+update public.attendance_sessions set submitted_at = now() - interval '10 days' where id = tests.id('sess_a2_d1');
 select tests.act('asstdisc_a');
-select tests.jfield('T6.12 after 4 hours level 2 approves by timeout', format($q$select public.review_attendance(%L, %L, 'approve', null, 2)$q$, gen_random_uuid(), tests.id('sess_a2_d1')), 'basis', 'timeout');
+select tests.jfield('T6.12 level 2 approves by timeout', format($q$select public.review_attendance(%L, %L, 'approve', null, 2)$q$, gen_random_uuid(), tests.id('sess_a2_d1')), 'basis', 'timeout');
 
+reset role;
+update public.school_settings set sla_hours_override = '{"attendance":{"2":1,"3":1,"4":6000}}' where school_id = tests.id('school_a');
 select tests.act('ct_a2');
 select tests.keep('sess_a2_d2', (public.open_attendance(gen_random_uuid(), tests.id('str_a2'), tests.d(2)) ->> 'session_id')::uuid);
 select public.submit_attendance(gen_random_uuid(), tests.id('sess_a2_d2'));
 reset role;
-update public.attendance_sessions set submitted_at = now() - interval '30 hours' where id = tests.id('sess_a2_d2');
+update public.attendance_sessions set submitted_at = now() - interval '10 days' where id = tests.id('sess_a2_d2');
 select tests.act('head_a');
-select tests.err('T6.13 after 30 hours the head override is still closed', format($q$select public.review_attendance(%L, %L, 'approve', 'Emergency approval now', 1)$q$, gen_random_uuid(), tests.id('sess_a2_d2')), 'not_yet_eligible');
+select tests.err('T6.13 the head override is still closed while level 4 has not timed out', format($q$select public.review_attendance(%L, %L, 'approve', 'Emergency approval now', 1)$q$, gen_random_uuid(), tests.id('sess_a2_d2')), 'not_yet_eligible');
+select tests.rows('T6.13a and the head reads no marks of the item yet (approved data only, AT-004)', format($q$select 1 from public.attendance_marks where session_id = %L$q$, tests.id('sess_a2_d2')), 0);
 select tests.act('deputy_a');
-select tests.jfield('T6.14 after 30 hours level 3 approves by timeout', format($q$select public.review_attendance(%L, %L, 'approve', null, 1)$q$, gen_random_uuid(), tests.id('sess_a2_d2')), 'level', '3');
+select tests.jfield('T6.14 level 3 approves by timeout', format($q$select public.review_attendance(%L, %L, 'approve', null, 1)$q$, gen_random_uuid(), tests.id('sess_a2_d2')), 'level', '3');
 
+reset role;
+update public.school_settings set sla_hours_override = '{"attendance":{"2":1,"3":1,"4":1}}' where school_id = tests.id('school_a');
 select tests.act('ct_a2');
 select tests.keep('sess_a2_d3', (public.open_attendance(gen_random_uuid(), tests.id('str_a2'), tests.d(3)) ->> 'session_id')::uuid);
 select public.submit_attendance(gen_random_uuid(), tests.id('sess_a2_d3'));
 reset role;
-update public.attendance_sessions set submitted_at = now() - interval '50 hours' where id = tests.id('sess_a2_d3');
+update public.attendance_sessions set submitted_at = now() - interval '10 days' where id = tests.id('sess_a2_d3');
 select tests.act('head_a');
+select tests.rows('T6.15a the head reads the marks of the item it is asked to override (informed override, finding 1)', format($q$select 1 from public.attendance_marks where session_id = %L$q$, tests.id('sess_a2_d3')), 3);
+select tests.rows('T6.15b and only the submitted set of marks', format($q$select 1 from public.attendance_marks where session_id = %L and revision_no <> 1$q$, tests.id('sess_a2_d3')), 0);
 select tests.err('T6.15 the override needs a written comment', format($q$select public.review_attendance(%L, %L, 'approve', null, 1)$q$, gen_random_uuid(), tests.id('sess_a2_d3')), 'override_comment_required');
-select tests.jfield('T6.16 after 50 hours the head approves as override', format($q$select public.review_attendance(%L, %L, 'approve', 'Approved by head, reviewers unavailable', 1)$q$, gen_random_uuid(), tests.id('sess_a2_d3')), 'basis', 'override');
+select tests.jfield('T6.16 the head approves as override', format($q$select public.review_attendance(%L, %L, 'approve', 'Approved by head, reviewers unavailable', 1)$q$, gen_random_uuid(), tests.id('sess_a2_d3')), 'basis', 'override');
 reset role;
+update public.school_settings set sla_hours_override = '{}' where school_id = tests.id('school_a');
 select tests.is_true('T6.17 the override is flagged in review events and in the audit log',
   exists (select 1 from public.review_events where record_id = tests.id('sess_a2_d3') and basis = 'override' and level = 4)
   and exists (select 1 from public.audit_log where event = 'review.override' and entity_id = tests.id('sess_a2_d3')));
@@ -799,6 +847,9 @@ select tests.act('st_a1');
 select tests.err('T7.39 a revision may only touch content fields', format($q$select public.request_lesson_revision(%L, %L, 'Fix the topic note', '{"status":"approved"}'::jsonb)$q$, gen_random_uuid(), tests.id('lr1')), 'invalid_revision_content');
 select tests.jfield('T7.40 a revision of an approved lesson waits for review', format($q$select public.request_lesson_revision(%L, %L, 'Fix the topic note', '{"note":"Corrected after review"}'::jsonb)$q$, gen_random_uuid(), tests.id('lr1')), 'status', 'revising');
 select tests.act('head_a');
+select tests.rows('T7.41a the head does not read a lesson that has a pending revision (no pending_revision, no revision_reason)',
+  format($q$select pending_revision, revision_reason from public.lesson_records where id = %L$q$, tests.id('lr1')), 0);
+reset role;
 select tests.is_true('T7.41 the effective record is unchanged while the revision waits',
   (select note is null and status = 'revising' from public.lesson_records where id = tests.id('lr1')));
 select tests.act('chief_a');
@@ -1005,6 +1056,26 @@ select tests.jfield('T10.13 the deputy head approves', format($q$select public.r
 select tests.act('head_a');
 select tests.rows('T10.14 the head sees approved rows', 'select 1 from public.staff_attendance', 1);
 
+-- finding 10: a discipline master's own attendance is entered by the other master or by deputy_head, and school_admin reads counts only
+select tests.act('deputy_a');
+select tests.ok('T10.15 the deputy head enters the attendance of a discipline master',
+  format($q$insert into public.staff_attendance (school_id, membership_id, day, presence, absence_reason, entered_by_membership_id) values (%L, %L, %L, 'absent', 'permitted', %L)$q$,
+         tests.id('school_a'), tests.id('m_senior_a'), tests.d(0), tests.id('m_deputy_a')));
+select tests.err('T10.16 but not of a teacher (only discipline masters may be entered by the deputy)',
+  format($q$insert into public.staff_attendance (school_id, membership_id, day, presence, entered_by_membership_id) values (%L, %L, %L, 'present', %L)$q$,
+         tests.id('school_a'), tests.id('m_st_a2'), tests.d(0), tests.id('m_deputy_a')), 'row-level security');
+select tests.jfield('T10.17 the deputy head submits it', format($q$select public.submit_staff_attendance(%L, %L, %L)$q$, gen_random_uuid(), tests.id('school_a'), tests.d(0)), 'submitted', '1');
+select tests.keep('sa2', (select id from public.staff_attendance where membership_id = tests.id('m_senior_a')));
+select tests.err('T10.18 the deputy who entered it cannot review it', format($q$select public.review_staff_attendance(%L, %L, 'approve', null, 1)$q$, gen_random_uuid(), tests.id('sa2')), 'no_self_review');
+select tests.act('head_a');
+select tests.rows('T10.19 the head reads the item once it reaches the head (the only deputy is excluded), informed decision', format($q$select 1 from public.staff_attendance where id = %L$q$, tests.id('sa2')), 1);
+select tests.jfield('T10.20 and approves it at level 2 by exclusion', format($q$select public.review_staff_attendance(%L, %L, 'approve', null, 1)$q$, gen_random_uuid(), tests.id('sa2')), 'basis', 'exclusion');
+select tests.act('admin_a', 'aal2');
+select tests.rows('T10.21 the school administrator reads no staff attendance rows (no absence reasons)', 'select 1 from public.staff_attendance', 0);
+select tests.is_true('T10.22 but reads the approved counts', (select bool_and(present + late + absent > 0) from public.staff_attendance_counts(tests.id('school_a'), tests.d(0), tests.d(0))));
+select tests.act('store_a');
+select tests.err('T10.23 a storekeeper cannot call the counts function', format($q$select * from public.staff_attendance_counts(%L, %L, %L)$q$, tests.id('school_a'), tests.d(0), tests.d(0)), 'not_allowed');
+
 -- =============================================================================
 -- T11. Announcements, duty reports, notifications, devices
 -- =============================================================================
@@ -1067,6 +1138,19 @@ select tests.err('T12.12 the last school administrator cannot be suspended',
 select tests.act('ct_a1');
 select tests.err('T12.13 a class teacher cannot assign roles',
   format($q$insert into public.role_assignments (school_id, membership_id, role, scope_kind, valid_from) values (%L, %L, 'school_admin', 'school', current_date)$q$, tests.id('school_a'), tests.id('m_ct_a1')), 'row-level security');
+select tests.act('admin_a', 'aal2');
+select tests.err('T12.13a a school administrator cannot grant a role to the own membership (finding 3)',
+  format($q$insert into public.role_assignments (school_id, membership_id, role, scope_kind, valid_from) values (%L, %L, 'deputy_head', 'school', %L)$q$, tests.id('school_a'), tests.id('m_admin_a'), tests.today()), 'row-level security');
+select tests.err('T12.13b not even a reviewer role for oneself with another scope kind',
+  format($q$insert into public.role_assignments (school_id, membership_id, role, scope_kind, valid_from, valid_to) values (%L, %L, 'chief_academic', 'date_range', %L, %L)$q$, tests.id('school_a'), tests.id('m_admin_a'), tests.today(), tests.today() + 5), 'row-level security');
+select tests.ok('T12.13c granting a reviewer role to another person is allowed',
+  format($q$insert into public.role_assignments (school_id, membership_id, role, scope_kind, valid_from) values (%L, %L, 'assistant_discipline', 'school', %L)$q$, tests.id('school_a'), tests.id('m_store_a'), tests.today()));
+reset role;
+select tests.is_true('T12.13d the head teacher and the deputy head are alerted, the grantee and the grantor are not',
+  (select count(*) from public.notifications where kind = 'role.reviewer_granted' and recipient_membership_id in (tests.id('m_head_a'), tests.id('m_deputy_a'))) = 2
+  and not exists (select 1 from public.notifications where kind = 'role.reviewer_granted' and recipient_membership_id in (tests.id('m_store_a'), tests.id('m_admin_a'))));
+select tests.is_true('T12.13e the grant is in the audit log', exists (select 1 from public.audit_log where event = 'role.assigned' and detail ->> 'role' = 'assistant_discipline'));
+select tests.act('ct_a1');
 select tests.err('T12.14 a workflow user cannot create a school', $q$select public.create_school('Gamma School', 'gamma', gen_random_uuid())$q$, 'not_allowed');
 
 select tests.act('padmin', 'aal1');
@@ -1134,40 +1218,131 @@ select tests.is_true('T13.17 every review event has its audit row with level and
               and not exists (select 1 from public.audit_log a where a.entity_id = r.record_id and a.detail ->> 'basis' = r.basis::text and (a.detail ->> 'level')::int = r.level)));
 
 -- =============================================================================
--- T14. Support grants (time-boxed, read only)
+-- T19. Absent-student follow-up (FR-ATT-007, finding 11)
+-- =============================================================================
+reset role;
+select tests.act('ct_a1');
+select tests.keep('sess_a1_d1', (public.open_attendance(gen_random_uuid(), tests.id('str_a1'), tests.d(1)) ->> 'session_id')::uuid);
+select tests.act('senior_a');
+select tests.ok('T19.1 a discipline master records the contact with the family of an absent student',
+  format($q$insert into public.absentee_followups (school_id, session_id, student_id, contact_kind, contacted_on, outcome, next_action_on, note, entered_by_membership_id)
+            values (%L, %L, %L, 'phone', %L, 'reached_guardian', %L, 'Spoke to the aunt', %L)$q$,
+         tests.id('school_a'), tests.id('sess_a1'), tests.id('A1-02'), tests.today(), tests.today() + 7, tests.id('m_senior_a')));
+select tests.err('T19.2 a present student has nothing to follow up',
+  format($q$insert into public.absentee_followups (school_id, session_id, student_id, contact_kind, contacted_on, outcome, entered_by_membership_id)
+            values (%L, %L, %L, 'phone', %L, 'pending', %L)$q$, tests.id('school_a'), tests.id('sess_a1'), tests.id('A1-01'), tests.today(), tests.id('m_senior_a')), 'student_not_absent');
+select tests.err('T19.3 a session that is not approved has no follow-up (the head sees approved data only)',
+  format($q$insert into public.absentee_followups (school_id, session_id, student_id, contact_kind, contacted_on, outcome, entered_by_membership_id)
+            values (%L, %L, %L, 'phone', %L, 'pending', %L)$q$, tests.id('school_a'), tests.id('sess_a1_d1'), tests.id('A1-02'), tests.today(), tests.id('m_senior_a')), 'session_not_approved');
+select tests.err('T19.4 the next action cannot precede the contact',
+  format($q$insert into public.absentee_followups (school_id, session_id, student_id, contact_kind, contacted_on, outcome, next_action_on, entered_by_membership_id)
+            values (%L, %L, %L, 'phone', %L, 'pending', %L, %L)$q$, tests.id('school_a'), tests.id('sess_a1'), tests.id('A1-03'), tests.today(), tests.today() - 1, tests.id('m_senior_a')), 'violates check constraint');
+select tests.err('T19.5 a contact kind other than none needs a contact date',
+  format($q$insert into public.absentee_followups (school_id, session_id, student_id, contact_kind, outcome, entered_by_membership_id)
+            values (%L, %L, %L, 'visit', 'pending', %L)$q$, tests.id('school_a'), tests.id('sess_a1'), tests.id('A1-03'), tests.id('m_senior_a')), 'violates check constraint');
+select tests.affected('T19.6 the outcome can be updated', $q$update public.absentee_followups set outcome = 'returned_to_school'$q$, 1);
+select tests.act('ct_a1');
+select tests.err('T19.7 the class teacher cannot record a follow-up',
+  format($q$insert into public.absentee_followups (school_id, session_id, student_id, contact_kind, contacted_on, outcome, entered_by_membership_id)
+            values (%L, %L, %L, 'phone', %L, 'pending', %L)$q$, tests.id('school_a'), tests.id('sess_a1'), tests.id('A1-03'), tests.today(), tests.id('m_ct_a1')), 'row-level security');
+select tests.rows('T19.8 but reads the follow-up of the own stream', 'select 1 from public.absentee_followups', 1);
+select tests.affected('T19.9 and cannot update it', $q$update public.absentee_followups set outcome = 'other'$q$, 0);
+select tests.act('ct_a2');
+select tests.rows('T19.10 the class teacher of another stream reads none', 'select 1 from public.absentee_followups', 0);
+select tests.act('deputy_a');
+select tests.rows('T19.11 the deputy head reads it', 'select 1 from public.absentee_followups', 1);
+select tests.act('head_a');
+select tests.rows('T19.12 the head reads it (approved session)', 'select 1 from public.absentee_followups', 1);
+select tests.act('chief_a');
+select tests.rows('T19.13 the chief academic master does not', 'select 1 from public.absentee_followups', 0);
+select tests.act('admin_b', 'aal2');
+select tests.rows('T19.14 school B reads none', 'select 1 from public.absentee_followups', 0);
+
+-- =============================================================================
+-- T14. Support grants (time-boxed, read only, named tables, platform staff, confirmed by a second leader)
 -- =============================================================================
 select tests.act('admin_a', 'aal2');
 select tests.err('T14.1 a grant longer than 7 days is refused',
-  format($q$insert into public.support_grants (school_id, grantee_profile_id, granted_by_membership_id, expires_at) values (%L, %L, %L, now() + interval '8 days')$q$,
+  format($q$insert into public.support_grants (school_id, grantee_profile_id, granted_by_membership_id, scopes, expires_at) values (%L, %L, %L, array['streams'], now() + interval '8 days')$q$,
          tests.id('school_a'), tests.id('padmin'), tests.id('m_admin_a')), 'violates check constraint');
 select tests.err('T14.2 a grant that is not read only is refused',
-  format($q$insert into public.support_grants (school_id, grantee_profile_id, granted_by_membership_id, read_only, expires_at) values (%L, %L, %L, false, now() + interval '1 day')$q$,
+  format($q$insert into public.support_grants (school_id, grantee_profile_id, granted_by_membership_id, read_only, scopes, expires_at) values (%L, %L, %L, false, array['streams'], now() + interval '1 day')$q$,
          tests.id('school_a'), tests.id('padmin'), tests.id('m_admin_a')), 'violates check constraint');
-select tests.ok('T14.3 the school administrator grants access to a supporter for one day',
-  format($q$insert into public.support_grants (school_id, grantee_profile_id, granted_by_membership_id, expires_at) values (%L, %L, %L, now() + interval '1 day')$q$,
+select tests.err('T14.2a a grant must name tables', format($q$insert into public.support_grants (school_id, grantee_profile_id, granted_by_membership_id, scopes, expires_at) values (%L, %L, %L, '{}', now() + interval '1 day')$q$,
+         tests.id('school_a'), tests.id('padmin'), tests.id('m_admin_a')), 'violates check constraint');
+select tests.err('T14.2b and cannot name a table with child data (students)',
+  format($q$insert into public.support_grants (school_id, grantee_profile_id, granted_by_membership_id, scopes, expires_at) values (%L, %L, %L, array['students'], now() + interval '1 day')$q$,
+         tests.id('school_a'), tests.id('padmin'), tests.id('m_admin_a')), 'violates check constraint');
+select tests.err('T14.2c nor attendance marks or staff attendance',
+  format($q$insert into public.support_grants (school_id, grantee_profile_id, granted_by_membership_id, scopes, expires_at) values (%L, %L, %L, array['streams','attendance_marks','staff_attendance'], now() + interval '1 day')$q$,
+         tests.id('school_a'), tests.id('padmin'), tests.id('m_admin_a')), 'violates check constraint');
+select tests.err('T14.2d the grantee must be platform staff: a school member cannot be the grantee',
+  format($q$insert into public.support_grants (school_id, grantee_profile_id, granted_by_membership_id, scopes, expires_at) values (%L, %L, %L, array['streams'], now() + interval '1 day')$q$,
+         tests.id('school_a'), tests.id('ct_a1'), tests.id('m_admin_a')), 'grantee_not_platform_staff');
+select tests.err('T14.2e a grant cannot be created already confirmed',
+  format($q$insert into public.support_grants (school_id, grantee_profile_id, granted_by_membership_id, scopes, confirmed_by_membership_id, confirmed_at, expires_at) values (%L, %L, %L, array['streams'], %L, now(), now() + interval '1 day')$q$,
+         tests.id('school_a'), tests.id('padmin'), tests.id('m_admin_a'), tests.id('m_head_a')), 'row-level security');
+select tests.ok('T14.3 the school administrator grants access to the structure tables and approved counts for one day',
+  format($q$insert into public.support_grants (school_id, grantee_profile_id, granted_by_membership_id, scopes, expires_at) values (%L, %L, %L, array['streams','holidays','attendance_summaries'], now() + interval '1 day')$q$,
          tests.id('school_a'), tests.id('padmin'), tests.id('m_admin_a')));
+select tests.keep('grant1', (select id from public.support_grants limit 1));
 select tests.act('ct_a1');
 select tests.err('T14.4 a class teacher cannot grant access',
-  format($q$insert into public.support_grants (school_id, grantee_profile_id, granted_by_membership_id, expires_at) values (%L, %L, %L, now() + interval '1 day')$q$,
+  format($q$insert into public.support_grants (school_id, grantee_profile_id, granted_by_membership_id, scopes, expires_at) values (%L, %L, %L, array['streams'], now() + interval '1 day')$q$,
          tests.id('school_a'), tests.id('padmin'), tests.id('m_ct_a1')), 'row-level security');
 select tests.act('padmin', 'aal2');
-select tests.rows('T14.5 while the grant is valid the supporter reads students', 'select 1 from public.students', 9);
-select tests.is_true('T14.6 and attendance marks', (select count(*) from public.attendance_marks) > 30);
-select tests.err('T14.7 but cannot write',
+select tests.rows('T14.5 an unconfirmed grant gives the supporter nothing (single school_admin is not enough)', 'select 1 from public.streams', 0);
+select tests.act('admin_a', 'aal2');
+select tests.err('T14.5a the school administrator cannot confirm the own grant', format($q$select public.confirm_support_grant(%L, %L)$q$, gen_random_uuid(), tests.id('grant1')), 'not_allowed');
+select tests.err('T14.5b nor write the confirmation columns', format($q$update public.support_grants set confirmed_at = now(), confirmed_by_membership_id = %L$q$, tests.id('m_head_a')), 'permission denied');
+select tests.act('ct_a1');
+select tests.err('T14.5c a class teacher cannot confirm', format($q$select public.confirm_support_grant(%L, %L)$q$, gen_random_uuid(), tests.id('grant1')), 'not_allowed');
+select tests.act('head_a');
+select tests.jfield('T14.5d the head teacher confirms the grant', format($q$select public.confirm_support_grant(%L, %L)$q$, gen_random_uuid(), tests.id('grant1')), 'confirmed', 'true');
+select tests.err('T14.5e a grant is confirmed once', format($q$select public.confirm_support_grant(%L, %L)$q$, gen_random_uuid(), tests.id('grant1')), 'invalid_state');
+select tests.act('padmin', 'aal1');
+select tests.rows('T14.5f without a two-factor session the supporter still reads nothing', 'select 1 from public.streams', 0);
+select tests.act('padmin', 'aal2');
+select tests.rows('T14.6 a confirmed grant lets the supporter read the named structure table', 'select 1 from public.streams', 3);
+select tests.rows('T14.6a and the holidays', 'select 1 from public.holidays', 1);
+select tests.is_true('T14.6b and approved counts', (select count(*) from public.attendance_summaries) > 10);
+select tests.rows('T14.6c but not a structure table that was not named (levels)', 'select 1 from public.levels', 0);
+select tests.rows('T14.6d not students', 'select 1 from public.students', 0);
+select tests.rows('T14.6e not attendance marks', 'select 1 from public.attendance_marks', 0);
+select tests.rows('T14.6f not staff attendance', 'select 1 from public.staff_attendance', 0);
+select tests.rows('T14.6g not memberships (staff identities)', 'select 1 from public.memberships', 0);
+select tests.rows('T14.6h not lesson records, documents or absentee names', 'select 1 from (select id from public.lesson_records union all select id from public.documents union all select id from public.absentee_followups) x', 0);
+select tests.err('T14.7 and cannot write',
   format($q$insert into public.holidays (school_id, on_date, name) values (%L, current_date + 31, 'Nope')$q$, tests.id('school_a')), 'row-level security');
-select tests.affected('T14.8 or update', $q$update public.students set full_name = 'Changed Name'$q$, 0);
-select tests.rows('T14.9 and does not see another school', format($q$select 1 from public.students where school_id = %L$q$, tests.id('school_b')), 0);
-select tests.rows('T14.10 nor the idempotency receipts', 'select 1 from public.notifications', 0);
+select tests.affected('T14.8 or update', $q$update public.streams set name = 'Changed'$q$, 0);
+select tests.rows('T14.9 and does not see another school', format($q$select 1 from public.streams where school_id = %L$q$, tests.id('school_b')), 0);
+select tests.rows('T14.10 nor notifications', 'select 1 from public.notifications', 0);
 reset role;
+select tests.is_true('T14.11 confirmation is audited', exists (select 1 from public.audit_log where event = 'support.confirmed' and entity_id = tests.id('grant1')));
 update public.support_grants set starts_at = now() - interval '2 hours', expires_at = now() - interval '1 hour';
 select tests.act('padmin', 'aal2');
-select tests.rows('T14.11 after expiry the supporter reads nothing', 'select 1 from public.students', 0);
+select tests.rows('T14.12 after expiry the supporter reads nothing', 'select 1 from public.streams', 0);
 reset role;
 update public.support_grants set starts_at = now() - interval '1 hour', expires_at = now() + interval '1 hour';
-select tests.act('admin_a', 'aal2');
-select tests.affected('T14.12 the school administrator revokes the grant', $q$update public.support_grants set revoked_at = now()$q$, 1);
+delete from public.platform_admins where profile_id = tests.id('padmin');
 select tests.act('padmin', 'aal2');
-select tests.rows('T14.13 a revoked grant gives nothing', 'select 1 from public.students', 0);
+select tests.rows('T14.13 a supporter who is no longer platform staff reads nothing, whatever the grant says', 'select 1 from public.streams', 0);
+reset role;
+insert into public.platform_admins (profile_id) values (tests.id('padmin'));
+select tests.act('admin_a', 'aal2');
+select tests.affected('T14.14 the school administrator revokes the grant', $q$update public.support_grants set revoked_at = now()$q$, 1);
+select tests.act('padmin', 'aal2');
+select tests.rows('T14.15 a revoked grant gives nothing', 'select 1 from public.streams', 0);
+reset role;
+select tests.is_true('T14.16 the support_read policies exist for exactly the tables a grant can name',
+  (select array_agg(c.relname::text order by c.relname) from pg_policy p join pg_class c on c.oid = p.polrelid
+    where p.polname = 'support_read')
+  = (select array_agg(x order by x) from unnest(array['school_settings','academic_years','terms','levels','streams','subjects','class_subjects',
+       'periods','timetable_slots','holidays','attendance_summaries']) x));
+select tests.is_true('T14.17 no "using (true)" select policy is left on a school table (it would admit a support grantee)',
+  not exists (select 1 from pg_policy p join pg_class c on c.oid = p.polrelid join pg_namespace n on n.oid = c.relnamespace
+              where n.nspname = 'public' and p.polcmd = 'r' and pg_get_expr(p.polqual, p.polrelid) = 'true'
+                and exists (select 1 from pg_attribute a where a.attrelid = c.oid and a.attname = 'school_id')));
 
 -- =============================================================================
 -- T15. Constraints that keep the data honest (owner)
@@ -1237,6 +1412,9 @@ select tests.is_true('T16.7 marks of approved sessions are gone and the summarie
 select tests.is_true('T16.8 the archive run is audited with a count only',
   exists (select 1 from public.audit_log where event = 'retention.attendance_archived' and detail ? 'count' and not (detail ? 'student')));
 select private.pseudonymise_student(tests.id('school_a'), tests.id('A1-01'));
+select private.pseudonymise_student(tests.id('school_a'), tests.id('A1-02'));
+select tests.is_true('T16.9a pseudonymising a student clears the free note of a follow-up',
+  (select note is null from public.absentee_followups where student_id = tests.id('A1-02')));
 select tests.is_true('T16.9 a pseudonymised student loses the name and the admission number',
   (select full_name not like '%ZZMARKER%' and full_name like 'Student %' and admission_no <> 'A1-01' and pseudonymised_at is not null from public.students where id = tests.id('A1-01')));
 
@@ -1284,4 +1462,119 @@ select tests.err('T17.9 a reason is required', format($q$select public.followup_
 select tests.jfield('T17.10 the chief confirms for a teacher without a working account', format($q$select public.followup_act(%L, %L, 'confirm_without_report', null, 'Teacher left the school', %L)$q$, gen_random_uuid(), tests.id('fu4'), tests.id('lr7')), 'state', 'compensated');
 select tests.is_true('T17.11 the case is flagged "confirmed without teacher report"',
   (select confirmed_without_teacher_report from public.lesson_followups where id = tests.id('fu4')));
+
+-- =============================================================================
+-- T18. School-time deadlines (findings 7 and 15): the same rule in the docs and in the schema
+-- =============================================================================
+reset role;
+select tests.keeptxt('fri', (select d::date::text from generate_series(current_date - 25, current_date - 12, interval '1 day') d where extract(isodow from d) = 5 limit 1));
+create function tests.at(p_day text, p_time text) returns timestamptz language sql stable as $$
+  select ((p_day::date + p_time::time) at time zone 'Africa/Dar_es_Salaam') $$;
+create function tests.local(p_ts timestamptz) returns text language sql stable as $$
+  select to_char(p_ts at time zone 'Africa/Dar_es_Salaam', 'Dy HH24:MI') $$;
+select tests.is_true('T18.1 a Friday 14:00 submission with 3 school hours ends Monday 09:00 (not Friday 17:00, not Saturday)',
+  tests.local(private.school_deadline(tests.id('school_a'), tests.at(tests.txt('fri'), '14:00'), 180)) = 'Mon 09:00');
+select tests.is_true('T18.2 one school day (8 school hours) after Friday 14:00 is Monday 14:00',
+  tests.local(private.school_deadline(tests.id('school_a'), tests.at(tests.txt('fri'), '14:00'), 480)) = 'Mon 14:00');
+select tests.is_true('T18.3 two school days (16 school hours) after Friday 14:00 is Tuesday 14:00',
+  tests.local(private.school_deadline(tests.id('school_a'), tests.at(tests.txt('fri'), '14:00'), 960)) = 'Tue 14:00');
+select tests.is_true('T18.4 a submission on Friday evening starts counting on Monday morning',
+  tests.local(private.school_deadline(tests.id('school_a'), tests.at(tests.txt('fri'), '20:00'), 180)) = 'Mon 10:30');
+select tests.is_true('T18.5 a submission on Saturday starts counting on Monday morning',
+  tests.local(private.school_deadline(tests.id('school_a'), tests.at((tests.txt('fri')::date + 1)::text, '10:00'), 180)) = 'Mon 10:30');
+insert into public.holidays (school_id, on_date, name) values (tests.id('school_a'), tests.txt('fri')::date + 3, 'Test Monday holiday');
+select tests.is_true('T18.6 a holiday is skipped: the same submission ends Tuesday 09:00',
+  tests.local(private.school_deadline(tests.id('school_a'), tests.at(tests.txt('fri'), '14:00'), 180)) = 'Tue 09:00');
+delete from public.holidays where name = 'Test Monday holiday';
+select tests.is_true('T18.7 Saturday is not a school day by default', not private.is_school_day(tests.id('school_a'), tests.txt('fri')::date + 1));
+update public.school_settings set working_days = array[1,2,3,4,5,6] where school_id = tests.id('school_a');
+select tests.is_true('T18.8 a school with Saturday classes sets working_days (OQ-018): Saturday is a school day',
+  private.is_school_day(tests.id('school_a'), tests.txt('fri')::date + 1));
+select tests.is_true('T18.9 and the deadline follows: Friday 14:00 plus 3 school hours ends Saturday 09:00',
+  tests.local(private.school_deadline(tests.id('school_a'), tests.at(tests.txt('fri'), '14:00'), 180)) = 'Sat 09:00');
+update public.school_settings set working_days = array[1,2,3,4,5] where school_id = tests.id('school_a');
+select tests.err('T18.10 working days must be valid ISO weekdays', format($q$update public.school_settings set working_days = array[1,8] where school_id = %L$q$, tests.id('school_a')), 'violates check constraint');
+select tests.err('T18.11 the school day must end after it starts', format($q$update public.school_settings set day_end = '07:00' where school_id = %L$q$, tests.id('school_a')), 'violates check constraint');
+select tests.is_true('T18.12 past the end of the calendar the function still ends and counts the rest as elapsed time',
+  private.school_deadline(tests.id('school_a'), now() + interval '2000 days', 180) = now() + interval '2000 days' + interval '3 hours'
+  or abs(extract(epoch from private.school_deadline(tests.id('school_a'), now() + interval '2000 days', 180) - (now() + interval '2000 days' + interval '3 hours'))) < 5);
+select tests.is_true('T18.13 default chain values are one rule in school hours: attendance 3, 8, 16; lesson and document 8, 16; staff attendance 8',
+  (select string_agg(record_type || ':' || level || '=' || default_sla_hours, ',' order by record_type::text, level) from public.review_chains where default_sla_hours is not null)
+  = 'attendance:2=3,attendance:3=8,attendance:4=16,document:2=8,document:3=16,lesson:2=8,lesson:3=16,staff_attendance:2=8');
+-- the Friday case of finding 7: with calendar counting the deputy is NOT eligible on Saturday or Sunday, only on Monday afternoon
+select tests.is_true('T18.14 a Friday 14:00 attendance is not open to level 3 on Saturday 14:00',
+  not (select eligible from private.review_eligibility(tests.id('school_a'), 'attendance', '{}', tests.at(tests.txt('fri'), '14:00'), tests.at((tests.txt('fri')::date + 1)::text, '14:00')) where lvl = 3));
+select tests.is_true('T18.15 nor level 2 (3 school hours end Monday 09:00)',
+  not (select eligible from private.review_eligibility(tests.id('school_a'), 'attendance', '{}', tests.at(tests.txt('fri'), '14:00'), tests.at((tests.txt('fri')::date + 2)::text, '14:00')) where lvl = 2));
+select tests.is_true('T18.16 level 2 opens Monday 09:00 and level 3 opens Monday 14:00',
+  (select eligible from private.review_eligibility(tests.id('school_a'), 'attendance', '{}', tests.at(tests.txt('fri'), '14:00'), tests.at((tests.txt('fri')::date + 3)::text, '09:00')) where lvl = 2)
+  and not (select eligible from private.review_eligibility(tests.id('school_a'), 'attendance', '{}', tests.at(tests.txt('fri'), '14:00'), tests.at((tests.txt('fri')::date + 3)::text, '13:59')) where lvl = 3)
+  and (select eligible from private.review_eligibility(tests.id('school_a'), 'attendance', '{}', tests.at(tests.txt('fri'), '14:00'), tests.at((tests.txt('fri')::date + 3)::text, '14:00')) where lvl = 3));
+select tests.is_true('T18.17 a lesson record reaches the deputy head after 1 school day and the head after 2',
+  not (select eligible from private.review_eligibility(tests.id('school_a'), 'lesson', '{}', tests.at(tests.txt('fri'), '14:00'), tests.at((tests.txt('fri')::date + 2)::text, '14:00')) where lvl = 2)
+  and (select eligible from private.review_eligibility(tests.id('school_a'), 'lesson', '{}', tests.at(tests.txt('fri'), '14:00'), tests.at((tests.txt('fri')::date + 3)::text, '14:00')) where lvl = 2)
+  and (select eligible from private.review_eligibility(tests.id('school_a'), 'lesson', '{}', tests.at(tests.txt('fri'), '14:00'), tests.at((tests.txt('fri')::date + 4)::text, '14:00')) where lvl = 3));
+select tests.is_true('T18.18 staff attendance reaches the head after 1 school day',
+  not (select eligible from private.review_eligibility(tests.id('school_a'), 'staff_attendance', '{}', tests.at(tests.txt('fri'), '14:00'), tests.at((tests.txt('fri')::date + 2)::text, '14:00')) where lvl = 2)
+  and (select eligible from private.review_eligibility(tests.id('school_a'), 'staff_attendance', '{}', tests.at(tests.txt('fri'), '14:00'), tests.at((tests.txt('fri')::date + 3)::text, '14:00')) where lvl = 2));
+
+-- =============================================================================
+-- T20. Follow-up fixes (findings 8 and 9): waiver after a promise, self-exclusion, deputy only when the chief is unavailable
+-- =============================================================================
+reset role;
+insert into public.periods (school_id, period_no, label, starts_at, ends_at) values
+  (tests.id('school_a'), 11, 'P11', '18:00', '18:40'), (tests.id('school_a'), 12, 'P12', '18:40', '19:20');
+select tests.keep('period_11', (select id from public.periods where school_id = tests.id('school_a') and period_no = 11));
+select tests.keep('period_12', (select id from public.periods where school_id = tests.id('school_a') and period_no = 12));
+insert into public.timetable_slots (school_id, term_id, stream_id, subject_id, teacher_membership_id, period_id, weekday, valid_from) values
+  (tests.id('school_a'), tests.id('term_a'), tests.id('str_a2'), tests.id('subj_phys'), tests.id('m_chief_a'), tests.id('period_11'), extract(isodow from tests.d(1))::int, tests.today() - 100),
+  (tests.id('school_a'), tests.id('term_a'), tests.id('str_a2'), tests.id('subj_math'), tests.id('m_st_a2'), tests.id('period_12'), extract(isodow from tests.d(1))::int, tests.today() - 100);
+select tests.keep('slot11', (select id from public.timetable_slots where period_id = tests.id('period_11')));
+select tests.keep('slot12', (select id from public.timetable_slots where period_id = tests.id('period_12')));
+select tests.act('asstacad_a');
+select tests.ok('T20.1 a missed lesson of the chief, who teaches Physics', $q$select tests.mk_lesson('lr11', 'slot11', 1, 'chief_a', 'not_taught', null, 'event', 'Sports event')$q$);
+select tests.ok('T20.2 a missed lesson of a teacher who has left', $q$select tests.mk_lesson('lr12', 'slot12', 1, 'st_a2', 'not_taught', null, 'teacher_absent', 'Left the school')$q$);
+select public.submit_lesson_record(gen_random_uuid(), tests.id('lr11'));
+select public.submit_lesson_record(gen_random_uuid(), tests.id('lr12'));
+select tests.act('deputy_a');
+select public.review_lesson_record(gen_random_uuid(), tests.id('lr11'), 'approve', null, 1);
+select tests.act('chief_a');
+select public.review_lesson_record(gen_random_uuid(), tests.id('lr12'), 'approve', null, 1);
+reset role;
+select tests.keep('fu5', (select id from public.lesson_followups where lesson_record_id = tests.id('lr11')));
+select tests.keep('fu6', (select id from public.lesson_followups where lesson_record_id = tests.id('lr12')));
+-- self-exclusion
+select tests.act('chief_a');
+select tests.err('T20.3 the chief cannot request the waiver of a case about the chief own missed lesson',
+  format($q$select public.followup_act(%L, %L, 'waive', null, 'Sports event cancelled the period')$q$, gen_random_uuid(), tests.id('fu5')), 'no_self_review');
+select tests.act('deputy_a');
+select tests.jfield('T20.4 the deputy head may request it', format($q$select public.followup_act(%L, %L, 'waive', null, 'Sports event cancelled the period')$q$, gen_random_uuid(), tests.id('fu5')), 'state', 'recorded');
+select tests.act('chief_a');
+select tests.err('T20.5 and the chief cannot be the second party either', format($q$select public.followup_act(%L, %L, 'waive')$q$, gen_random_uuid(), tests.id('fu5')), 'no_self_review');
+-- waiver after a promise: the teacher left, no make-up will ever exist
+select tests.act('asstacad_a');
+select public.followup_act(gen_random_uuid(), tests.id('fu6'), 'explanation', null, 'letter');
+select public.followup_act(gen_random_uuid(), tests.id('fu6'), 'promise', now() + interval '1 day');
+reset role;
+update public.lesson_followups set promised_at = now() - interval '2 days' where id = tests.id('fu6');
+select tests.is_true('T20.6 the case is promised and overdue', (select state = 'promised' and is_overdue from public.lesson_followup_status where id = tests.id('fu6')));
+select tests.act('chief_a');
+select tests.jfield('T20.7 the chief requests a waiver of the overdue case', format($q$select public.followup_act(%L, %L, 'waive', null, 'Teacher left, no make-up possible')$q$, gen_random_uuid(), tests.id('fu6')), 'state', 'promised');
+select tests.act('deputy_a');
+select tests.jfield('T20.8 the deputy head completes it: waived, not compensated', format($q$select public.followup_act(%L, %L, 'waive')$q$, gen_random_uuid(), tests.id('fu6')), 'state', 'waived');
+select tests.act('head_a');
+select tests.jfield('T20.9 the head closes the waived case', format($q$select public.followup_act(%L, %L, 'close', null, 'Teacher left the school')$q$, gen_random_uuid(), tests.id('fu6')), 'state', 'closed');
+-- deputy confirms only when the chief is unavailable
+select tests.act('st_a1');
+select tests.jfield('T20.10 the teacher reports a make-up again (case fu3)', format($q$select public.followup_act(%L, %L, 'report_makeup', null, null, %L)$q$, gen_random_uuid(), tests.id('fu3'), tests.id('lr7')), 'state', 'makeup_reported');
+select tests.act('deputy_a');
+select tests.err('T20.11 the deputy head cannot confirm while the chief is available', format($q$select public.followup_act(%L, %L, 'confirm')$q$, gen_random_uuid(), tests.id('fu3')), 'chief_available');
+select tests.act('chief_a');
+insert into public.delegations (school_id, delegator_membership_id, delegate_membership_id, declared_by_membership_id, record_types, valid_from, valid_to)
+select tests.id('school_a'), tests.id('m_chief_a'), null, tests.id('m_chief_a'), array['lesson']::public.review_record_type[], tests.today() - 1, tests.today() + 1;
+select tests.act('deputy_a');
+select tests.jfield('T20.12 once the chief has declared unavailability the deputy head confirms', format($q$select public.followup_act(%L, %L, 'confirm')$q$, gen_random_uuid(), tests.id('fu3')), 'state', 'compensated');
+reset role;
+delete from public.delegations;
+
 reset role; select tests.summary();

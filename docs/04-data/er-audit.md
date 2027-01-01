@@ -72,7 +72,7 @@ erDiagram
 
 ## Design notes
 
-- `review_chains` is reference data: the levels, roles, SLA hours and the override flag per record type. It has no `school_id`. School specific SLAs go in `school_settings.sla_hours_override`.
+- `review_chains` is reference data: the levels, roles, SLA in school hours and the override flag per record type. It has no `school_id`. School specific SLAs go in `school_settings.sla_hours_override`. School hours are counted by `private.school_deadline` on school days between `day_start` and `day_end`, so a Friday submission does not reach the next level on Saturday.
 - `review_events` is polymorphic (`record_type`, `record_id`) and therefore has no foreign key to the record. `school_id` still carries the tenant, and every review function writes the row in the same transaction as the status change.
 - `audit_log` is append-only and partitioned by month. `detail` is a jsonb object whose keys must be in an allow-list (`private.audit_detail_ok`), `event` must be in a fixed list (`private.audit_event_ok`). Triggers reject update and delete for every role including the owner. Users have no privilege on the table or its partitions except SELECT on the parent through policy.
 - `client_requests` stores the receipt of a workflow call: same request id and same hash returns the stored response, same id with other content fails (ADR-0009). Users have no access.

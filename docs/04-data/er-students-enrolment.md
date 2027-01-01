@@ -31,6 +31,7 @@ erDiagram
         timestamptz created_at
         timestamptz updated_at
     }
+    students ||--o{ absentee_followups : "student_id"
     students ||--o{ attendance_marks : "student_id"
     students ||--o{ enrolments : "student_id"
     streams ||--o{ enrolments : "stream_id, academic_year_id"

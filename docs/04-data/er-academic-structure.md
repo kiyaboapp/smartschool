@@ -154,7 +154,7 @@ erDiagram
 ## Design notes
 
 - A `level` is a class such as Form II. A `stream` is a level in an academic year (Form II A in 2027). `streams` carries `unique (school_id, id, academic_year_id)` so that an enrolment can prove that stream and year agree with a composite foreign key.
-- "Current term" is not stored. A day is a school day when it lies inside a term, is not in `holidays` and is Monday to Friday (`private.is_school_day`). BR-011 is enforced by triggers on sessions and lesson records.
+- "Current term" is not stored. A day is a school day when it lies inside a term, is not in `holidays` and its ISO weekday is in `school_settings.working_days` (default Monday to Friday, `private.is_school_day`). Opening hours (`day_start`, `day_end`) define a school hour for review deadlines. BR-011 is enforced by triggers on sessions and lesson records.
 - `timetable_slots` has three exclusion constraints: one teacher, one stream and one room cannot be in two places in the same period, weekday and date range.
 - Topics hang off `class_subjects` (a subject at a level). A lesson record must use a topic that belongs to the subject and level of its slot (trigger `lessons_validate`).
 - `duty_roster` is the only source of the `duty_teacher` role. `private.is_on_duty` reads it with the school date.

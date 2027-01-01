@@ -41,8 +41,8 @@ erDiagram
         timestamptz updated_at
     }
     lesson_followups ||--o{ followup_events : "followup_id"
-    lesson_records ||--o| lesson_followups : "lesson_record_id"
     lesson_records |o--o{ lesson_followups : "makeup_lesson_record_id"
+    lesson_records ||--o| lesson_followups : "lesson_record_id"
 ```
 
 ## Tables
@@ -59,6 +59,7 @@ erDiagram
 - `followup_events` keeps every promise and reschedule with its time (BR-024). The limit of reschedules is `school_settings.reschedule_limit`, above it only `deputy_head` can reschedule.
 - A make-up is itself a lesson record (`makeup_lesson_record_id`), so taught hours and the timetable stay consistent (BR-022). The original record is never changed (BR-023).
 - Confirmation needs a second party. The keyer of the make-up record and the teacher concerned cannot confirm. `confirm_without_report` is only for `chief_academic` or `deputy_head` when the teacher has no working account, with a reason, and sets `confirmed_without_teacher_report` (BR-020).
-- A waiver needs two people: `chief_academic` requests with a reason and `deputy_head` completes, or the reverse (BR-025). Closing needs `head_teacher` and a comment of 10 characters or more (BR-026).
+- `deputy_head` confirms only when no `chief_academic` is available: no holder other than the teacher concerned, or every holder has declared unavailability for lessons (error `chief_available`). `assistant_academic` confirms only a teacher report.
+- A waiver needs two people: `chief_academic` requests with a reason and `deputy_head` completes, or the reverse (BR-025). Neither may be the teacher concerned. It is allowed from `recorded`, `explanation_received`, `promised` (which includes overdue) and `makeup_reported`, so a case for a teacher who has left can end as `waived` and `compensated` stays reserved for a real make-up lesson. Closing needs `head_teacher` and a comment of 10 characters or more (BR-026).
 
 Back to the [data section](README.md).

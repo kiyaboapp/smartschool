@@ -77,6 +77,9 @@ erDiagram
         smallint live_window_years
         smallint audit_retention_years
         app_role_array mfa_roles
+        smallint_array working_days
+        time day_start
+        time day_end
         jsonb sla_hours_override
         timestamptz updated_at
     }
@@ -98,10 +101,14 @@ erDiagram
         uuid grantee_profile_id FK
         uuid granted_by_membership_id FK
         boolean read_only
+        text_array scopes
+        uuid confirmed_by_membership_id FK
+        timestamptz confirmed_at
         timestamptz starts_at
         timestamptz expires_at
         timestamptz revoked_at
     }
+    schools ||--o{ absentee_followups : "school_id"
     schools ||--o{ academic_years : "school_id"
     schools ||--o{ announcements : "school_id"
     memberships ||--o{ announcements : "author_membership_id"
@@ -116,8 +123,8 @@ erDiagram
     schools ||--o{ document_versions : "school_id"
     schools ||--o{ documents : "school_id"
     memberships ||--o{ documents : "owner_membership_id"
-    memberships ||--o{ duty_reports : "author_membership_id"
     schools ||--o{ duty_reports : "school_id"
+    memberships ||--o{ duty_reports : "author_membership_id"
     schools ||--o{ duty_roster : "school_id"
     memberships ||--o{ duty_roster : "membership_id"
     schools ||--o{ enrolments : "school_id"
@@ -137,7 +144,6 @@ erDiagram
     schools ||--o{ periods : "school_id"
     profiles ||--o| platform_admins : "profile_id"
     profiles ||--o| profile_contacts : "profile_id"
-    users ||--o{ profiles : "id"
     profiles ||--o{ recovery_codes : "profile_id"
     schools ||--o{ review_events : "school_id"
     schools ||--o{ role_assignments : "school_id"
@@ -170,9 +176,9 @@ erDiagram
 | [`profiles`](data-dictionary.md#profiles) | A person. One account, any number of schools (through memberships). Holds the name and the sign-in state flags. Contact data is in profile_contacts. |
 | [`recovery_codes`](data-dictionary.md#recovery_codes) | Hashed single-use two-factor recovery codes (identity-and-auth.md section 6). No policy and no grant: only definer code reads it. |
 | [`role_assignments`](data-dictionary.md#role_assignments) | The only source of permissions. A role with a scope (school, stream, subject in stream, date range) and validity dates (ADR-0002, BR-003). duty_teacher is never stored here, it comes from duty_roster. |
-| [`school_settings`](data-dictionary.md#school_settings) | Behaviour switches of one school: lesson entry mode, back-date limit, reschedule limit, quiet hours, retention windows, roles that need two-factor, SLA overrides. |
+| [`school_settings`](data-dictionary.md#school_settings) | Behaviour switches of one school: lesson entry mode, back-date limit, reschedule limit, quiet hours, retention windows, roles that need two-factor, working days and opening hours, SLA overrides. |
 | [`schools`](data-dictionary.md#schools) | One row per tenant. Country is fixed to TZ (ADR-0007), time zone and locale are stored so that "today" is judged per school (ADR-0014). |
-| [`support_grants`](data-dictionary.md#support_grants) | Time-boxed, read-only access that a school gives to a supporter, at most 7 days (FR-SCH-005). |
+| [`support_grants`](data-dictionary.md#support_grants) | Time-boxed, read-only access that a school gives to platform staff, at most 7 days, limited to named structure tables and approved counts, and void until head_teacher or deputy_head confirms it (FR-SCH-005). |
 
 ## Design notes
 
@@ -181,8 +187,10 @@ erDiagram
 - `platform_admins` is not a school role. It has no `school_id` and no policy that grants school content. Creating a school goes through the function `create_school`.
 - `role_assignments` rejects `duty_teacher` (the roster is the only source), forces `class_teacher` to stream scope and `subject_teacher` to subject-in-stream scope, and has an exclusion constraint that rejects overlapping identical assignments (BR-003). Revoking means closing `valid_to`. Nobody deletes.
 - Triggers keep three rules: the last active `school_admin` cannot be removed or suspended (BR-008), deactivating a membership closes all its assignments in the same transaction (FR-USR-009), and assigning a role in `school_settings.mfa_roles` sets `profiles.mfa_required`.
+- Granting roles: the insert policy refuses a `school_admin` who grants a role to their own membership (another `school_admin` must do it, FR-USR-007). When anyone grants a reviewer role, a trigger writes the audit row and notifies `head_teacher`, `deputy_head` and the other `school_admin` holders, so the leadership hears about it.
+- `profiles.id` equals the identity service user id (`auth.users.id`, one to one). That table belongs to the identity service and is not one of the tables of this schema, so the diagrams do not draw it.
 - `delegations` can name no delegate. That records "declared unavailable", which opens the next review level (ADR-0003).
-- `support_grants` are read-only by check constraint and last at most 7 days. A valid grant is read by the SELECT tenant floor and by the `support_read` policy. It never gives write access.
+- `support_grants` are read-only by check constraint and last at most 7 days. Three locks apply: the grantee must be platform staff (trigger, and again at read time with a two-factor session), the grant names tables (`scopes`, only structure tables and `attendance_summaries`, never students, marks, staff or lesson tables), and it has no effect until `head_teacher` or `deputy_head` confirms it with `confirm_support_grant`. A valid grant is read by the SELECT tenant floor and by the per-table `support_read` policy. It never gives write access.
 - Person-scoped tables without `school_id`: `profiles`, `profile_contacts`, `platform_admins`, `recovery_codes`. This extends the list in [authorization-and-tenancy.md](../03-architecture/authorization-and-tenancy.md) section 2.
 
 Back to the [data section](README.md).

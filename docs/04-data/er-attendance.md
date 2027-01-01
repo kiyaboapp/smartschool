@@ -8,6 +8,20 @@ Tables of this domain carry their columns. Tables shown without columns belong t
 
 ```mermaid
 erDiagram
+    absentee_followups {
+        uuid id PK
+        uuid school_id
+        uuid session_id FK
+        uuid student_id FK
+        text contact_kind
+        date contacted_on
+        text outcome
+        date next_action_on
+        text note
+        uuid entered_by_membership_id FK
+        timestamptz created_at
+        timestamptz updated_at
+    }
     attendance_marks {
         uuid school_id PK
         uuid session_id PK,FK
@@ -61,6 +75,8 @@ erDiagram
         timestamptz approved_at
         timestamptz created_at
     }
+    students ||--o{ absentee_followups : "student_id"
+    attendance_sessions ||--o{ absentee_followups : "session_id"
     attendance_sessions ||--o{ attendance_marks : "session_id"
     students ||--o{ attendance_marks : "student_id"
     streams ||--o{ attendance_sessions : "stream_id"
@@ -73,10 +89,11 @@ erDiagram
 
 | Table | Purpose |
 |-------|---------|
+| [`absentee_followups`](data-dictionary.md#absentee_followups) | Discipline follow-up of an absent student: contact made, outcome, next action date (FR-ATT-007). Only for a student marked absent in the approved marks of the session. No medical detail (BR-012). |
 | [`attendance_marks`](data-dictionary.md#attendance_marks) | One mark per student on the roll, per revision. Totals are counted from these rows (BR-006). Frozen once the session is submitted. |
 | [`attendance_sessions`](data-dictionary.md#attendance_sessions) | One attendance record per stream and school day (BR-010). Holds workflow state and revision pointers, never counts. |
 | [`attendance_summaries`](data-dictionary.md#attendance_summaries) | Approved figures per session and sex, written by the review function from the marks. The count-only view for roles without names and the archive tier (ADR-0011). A check keeps enrolled equal to the sum of the four statuses. |
-| [`staff_attendance`](data-dictionary.md#staff_attendance) | Daily attendance of staff, entered by the discipline masters and reviewed by deputy_head (FR-STF-001 to FR-STF-005). Nobody enters their own. |
+| [`staff_attendance`](data-dictionary.md#staff_attendance) | Daily attendance of staff, entered by the discipline masters (their own by the other master or by deputy_head) and reviewed by deputy_head, then head_teacher (FR-STF-001 to FR-STF-005). Nobody enters their own. |
 
 ## Design notes
 
@@ -86,6 +103,8 @@ erDiagram
 - A correction of an approved day is a new marks set (`request_attendance_revision`). Reports keep using `approved_revision_no` until the revision is approved. A rejected or withdrawn revision leaves the approved set in force, and every set is kept until retention (BR-009).
 - `submission_no` is the compare-and-set token. The reviewer passes the number they saw, a later submission or an earlier review makes the call fail with `already_reviewed` (BR-029).
 - `staff_attendance` forbids `entered_by = membership_id` (FR-STF-002) and requires a reason category exactly when the person is absent. It is never an input to review eligibility (BR-028).
-- Head teacher rights: the policy on `attendance_marks` gives `head_teacher` only the marks set that equals `approved_revision_no` (FR-ATT-009, AT-004). Pending sessions are visible as rows without figures, so leadership can count them by status.
+- Head teacher rights: the policy on `attendance_marks` gives `head_teacher` the marks set that equals `approved_revision_no` (FR-ATT-009, AT-004), and the set under review only from the moment the head is an eligible reviewer (`private.can_review_now`), so the last-resort override is informed. Pending sessions are otherwise visible as rows without figures, so leadership can count them by status.
+- `staff_attendance` is readable as rows by `deputy_head`, the academic office and the discipline masters. `school_admin` has no row access (absence reasons are P4) and reads approved counts through `staff_attendance_counts`. A discipline master's own row is entered by the other master or by `deputy_head` (policy with `private.is_discipline_master`).
+- `absentee_followups` (FR-ATT-007) records contact, outcome and next action date for a student who is absent in the approved marks. A trigger refuses a session that is not approved and a student who was not absent, so the head, who reads the table, still sees approved data only.
 
 Back to the [data section](README.md).

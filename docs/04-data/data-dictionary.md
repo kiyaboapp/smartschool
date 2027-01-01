@@ -1,6 +1,6 @@
 # Data dictionary
 
-Every table and column of [schema.draft.sql](schema.draft.sql), generated from the catalog of the validated schema (PostgreSQL 19.0, see [README.md](README.md) section 3) and then reviewed. Column meaning, nullability and privacy class per column. The script that checks that this file, the SQL and the ER diagrams list the same 44 tables is described in [README.md](README.md) section 4.
+Every table and column of [schema.draft.sql](schema.draft.sql), generated from the catalog of the validated schema (PostgreSQL 19.0, see [README.md](README.md) section 3) and then reviewed. Column meaning, nullability and privacy class per column. The script that checks that this file, the SQL and the ER diagrams list the same 45 tables is described in [README.md](README.md) section 4.
 
 ## How to read it
 
@@ -27,7 +27,7 @@ Every table and column of [schema.draft.sql](schema.draft.sql), generated from t
 | [Tenancy and identity](#tenancy-and-identity) | [delegations](#delegations), [memberships](#memberships), [platform_admins](#platform_admins), [profile_contacts](#profile_contacts), [profiles](#profiles), [recovery_codes](#recovery_codes), [role_assignments](#role_assignments), [school_settings](#school_settings), [schools](#schools), [support_grants](#support_grants) |
 | [Academic structure](#academic-structure) | [academic_years](#academic_years), [class_subjects](#class_subjects), [duty_roster](#duty_roster), [holidays](#holidays), [levels](#levels), [periods](#periods), [streams](#streams), [subjects](#subjects), [subtopics](#subtopics), [terms](#terms), [timetable_slots](#timetable_slots), [topics](#topics) |
 | [Students and enrolment](#students-and-enrolment) | [enrolments](#enrolments), [students](#students) |
-| [Attendance](#attendance) | [attendance_marks](#attendance_marks), [attendance_sessions](#attendance_sessions), [attendance_summaries](#attendance_summaries), [staff_attendance](#staff_attendance) |
+| [Attendance](#attendance) | [absentee_followups](#absentee_followups), [attendance_marks](#attendance_marks), [attendance_sessions](#attendance_sessions), [attendance_summaries](#attendance_summaries), [staff_attendance](#staff_attendance) |
 | [Lesson records and exercises](#lesson-records-and-exercises) | [exercises](#exercises), [lesson_records](#lesson_records) |
 | [Missed-lesson follow-up and compensation](#missed-lesson-follow-up-and-compensation) | [followup_events](#followup_events), [lesson_followups](#lesson_followups) |
 | [Documents](#documents) | [document_versions](#document_versions), [documents](#documents) |
@@ -134,7 +134,7 @@ The only source of permissions. A role with a scope (school, stream, subject in 
 
 ### `school_settings`
 
-Behaviour switches of one school: lesson entry mode, back-date limit, reschedule limit, quiet hours, retention windows, roles that need two-factor, SLA overrides.
+Behaviour switches of one school: lesson entry mode, back-date limit, reschedule limit, quiet hours, retention windows, roles that need two-factor, working days and opening hours, SLA overrides.
 
 | Column | Type | Null | Key | Description | PII |
 |--------|------|------|-----|-------------|-----|
@@ -147,7 +147,10 @@ Behaviour switches of one school: lesson entry mode, back-date limit, reschedule
 | `live_window_years` | smallint | no |  | Previous academic years kept in full detail (ADR-0011). | P5 |
 | `audit_retention_years` | smallint | no |  | Years the audit log is kept (BR-019). | P5 |
 | `mfa_roles` | app_role[] | no |  | Roles that need an aal2 session when the person is flagged mfa_required. Default school_admin (FR-AUT-005). | P5 |
-| `sla_hours_override` | jsonb | no |  | Per school SLA hours as {"attendance":{"2":3}}. Empty means the defaults of review_chains. | P5 |
+| `working_days` | smallint[] | no |  | ISO weekdays (1 = Monday) that are school days. Default Monday to Friday. A school with Saturday classes adds 6 (OQ-018). | P5 |
+| `day_start` | time | no |  | Opening time. School hours for review deadlines are counted from here (ADR-0003). Default 07:30. | P5 |
+| `day_end` | time | no |  | Closing time, after day_start. One school day is day_end minus day_start, 8 school hours by default. | P5 |
+| `sla_hours_override` | jsonb | no |  | Per school deadline in school hours as {"attendance":{"2":3}}. Empty means the defaults of review_chains. | P5 |
 | `updated_at` | timestamptz | no |  | Last change time, maintained by a trigger. | - |
 
 ### `schools`
@@ -169,7 +172,7 @@ One row per tenant. Country is fixed to TZ (ADR-0007), time zone and locale are 
 
 ### `support_grants`
 
-Time-boxed, read-only access that a school gives to a supporter, at most 7 days (FR-SCH-005).
+Time-boxed, read-only access that a school gives to platform staff, at most 7 days, limited to named structure tables and approved counts, and void until head_teacher or deputy_head confirms it (FR-SCH-005).
 
 | Column | Type | Null | Key | Description | PII |
 |--------|------|------|-----|-------------|-----|
@@ -178,6 +181,9 @@ Time-boxed, read-only access that a school gives to a supporter, at most 7 days 
 | `grantee_profile_id` | uuid | no | FK | The supporter who may read. | P6 |
 | `granted_by_membership_id` | uuid | no | FK | The school_admin who granted the access. References `memberships`. | - |
 | `read_only` | boolean | no |  | Always true. The check rejects false. | - |
+| `scopes` | text[] | no |  | Tables the supporter may read. Only structure tables and attendance_summaries can be named, never students, marks, staff or lesson tables (check constraint). | - |
+| `confirmed_by_membership_id` | uuid | yes | FK | The head_teacher or deputy_head who confirmed the grant. Different from the person who granted it. Set only by confirm_support_grant. References `memberships`. | P4 |
+| `confirmed_at` | timestamptz | yes |  | When the grant was confirmed. Until then it gives no access. | - |
 | `starts_at` | timestamptz | no |  | Start of access. | - |
 | `expires_at` | timestamptz | no |  | End of access. At most 7 days after the start. | - |
 | `revoked_at` | timestamptz | yes |  | Set when the school revokes early. | - |
@@ -386,6 +392,25 @@ A student of one school. Sex is M or F (BR-016). No photo, no guardian data, no 
 
 Diagram: [er-attendance.md](er-attendance.md).
 
+### `absentee_followups`
+
+Discipline follow-up of an absent student: contact made, outcome, next action date (FR-ATT-007). Only for a student marked absent in the approved marks of the session. No medical detail (BR-012).
+
+| Column | Type | Null | Key | Description | PII |
+|--------|------|------|-----|-------------|-----|
+| `id` | uuid | no | PK | Surrogate key. | - |
+| `school_id` | uuid | no | FK | Tenant. Part of every composite foreign key. References `schools`. | - |
+| `session_id` | uuid | no | FK | The attendance session that shows the student absent. | - |
+| `student_id` | uuid | no | FK | The absent student. A trigger requires a non-present mark in the approved marks of the session. | P2 |
+| `contact_kind` | text | no |  | phone, visit, letter or none (no contact made yet). | P3 |
+| `contacted_on` | date | yes |  | Date of the contact. Required unless contact_kind is none. | P3 |
+| `outcome` | text | no |  | pending, reached_guardian, not_reached, returned_to_school, transferred or other. | P3 |
+| `next_action_on` | date | yes |  | Date of the next step. Not before the contact date. | P3 |
+| `note` | text | yes |  | Short free text, no medical detail. Cleared when the student is pseudonymised. | P3 |
+| `entered_by_membership_id` | uuid | no | FK | Who keyed the record. Excluded from reviewing it (BR-004). References `memberships`. | P4 |
+| `created_at` | timestamptz | no |  | Insert time (UTC). | - |
+| `updated_at` | timestamptz | no |  | Last change time, maintained by a trigger. | - |
+
 ### `attendance_marks`
 
 One mark per student on the roll, per revision. Totals are counted from these rows (BR-006). Frozen once the session is submitted.
@@ -409,7 +434,7 @@ One attendance record per stream and school day (BR-010). Holds workflow state a
 | `school_id` | uuid | no | FK | Tenant. Part of every composite foreign key. References `schools`. | - |
 | `stream_id` | uuid | no | FK | Reference to `streams`. | - |
 | `day` | date | no |  | The school day. | - |
-| `status` | review_status | no |  | draft, submitted, returned, approved or revising (state-machines.md section 1). Values: `draft`, `submitted`, `returned`, `approved`, `revising`, `superseded`. | - |
+| `status` | review_status | no |  | draft, submitted, returned, approved or revising (state-machines.md section 1). Values: `draft`, `submitted`, `returned`, `approved`, `revising`. (A check allows only these values of the shared `review_status` type.) | - |
 | `revision_no` | integer | no |  | Newest marks set. Starts at 1, a correction adds 1. | - |
 | `approved_revision_no` | integer | yes |  | The marks set that reports use. Null until the first approval (BR-009). | - |
 | `submission_no` | integer | no |  | Counter raised at each submission. The reviewer passes the number seen, a mismatch means "already reviewed" (BR-029). | - |
@@ -442,7 +467,7 @@ Approved figures per session and sex, written by the review function from the ma
 
 ### `staff_attendance`
 
-Daily attendance of staff, entered by the discipline masters and reviewed by deputy_head (FR-STF-001 to FR-STF-005). Nobody enters their own.
+Daily attendance of staff, entered by the discipline masters (their own by the other master or by deputy_head) and reviewed by deputy_head, then head_teacher (FR-STF-001 to FR-STF-005). Nobody enters their own.
 
 | Column | Type | Null | Key | Description | PII |
 |--------|------|------|-----|-------------|-----|
@@ -452,7 +477,7 @@ Daily attendance of staff, entered by the discipline masters and reviewed by dep
 | `day` | date | no |  | The day. | - |
 | `presence` | staff_presence | no |  | present, late or absent. Values: `present`, `late`, `absent`. | P4 |
 | `absence_reason` | staff_absence_reason | yes |  | Category when absent: sick, permitted, official_duty, unexcused. Category only. Values: `sick`, `permitted`, `official_duty`, `unexcused`. | P4 |
-| `status` | review_status | no |  | draft, submitted, returned or approved. Values: `draft`, `submitted`, `returned`, `approved`, `revising`, `superseded`. | - |
+| `status` | review_status | no |  | draft, submitted, returned or approved (the check allows no other value). Values: `draft`, `submitted`, `returned`, `approved`. (A check allows only these values of the shared `review_status` type.) | - |
 | `submission_no` | integer | no |  | Counter raised at each submission. The reviewer passes the number seen, a mismatch means "already reviewed" (BR-029). | - |
 | `entered_by_membership_id` | uuid | no | FK | Who keyed the record. Excluded from reviewing it (BR-004). References `memberships`. | P4 |
 | `submitted_at` | timestamptz | yes |  | Starts the SLA. | - |
@@ -488,7 +513,7 @@ Outcome of one timetable period on one date: taught or not taught, with topic or
 | `school_id` | uuid | no | FK | Tenant. Part of every composite foreign key. References `schools`. | - |
 | `slot_id` | uuid | no | FK | The timetable period. | - |
 | `occurrence_date` | date | no |  | The date of the period. The weekday must match the slot. | - |
-| `status` | review_status | no |  | draft, submitted, returned, approved or revising (state-machines.md section 2). Values: `draft`, `submitted`, `returned`, `approved`, `revising`, `superseded`. | - |
+| `status` | review_status | no |  | draft, submitted, returned, approved or revising (state-machines.md section 2). Values: `draft`, `submitted`, `returned`, `approved`, `revising`. (A check allows only these values of the shared `review_status` type.) | - |
 | `outcome` | lesson_outcome | yes |  | taught or not_taught. Null only while a draft. Values: `taught`, `not_taught`. | P4 |
 | `topic_id` | uuid | yes | FK | Syllabus topic covered, must belong to the subject and level of the slot. | - |
 | `subtopic_id` | uuid | yes | FK | Syllabus subtopic covered. | - |
@@ -565,7 +590,7 @@ A version of a document with its own review state and a database-generated stora
 | `school_id` | uuid | no | FK | Tenant. Part of every composite foreign key. References `schools`. | - |
 | `document_id` | uuid | no | FK | The logical document. | - |
 | `version_no` | integer | no |  | 1, 2, ... Unique per document. | - |
-| `status` | review_status | no |  | draft, submitted, returned, approved or superseded (state-machines.md section 3). Values: `draft`, `submitted`, `returned`, `approved`, `revising`, `superseded`. | - |
+| `status` | review_status | no |  | draft, submitted, returned, approved or superseded (state-machines.md section 3). Values: `draft`, `submitted`, `returned`, `approved`, `superseded`. (A check allows only these values of the shared `review_status` type.) | - |
 | `paper_only` | boolean | no |  | True when only the flag "plan exists on paper" is recorded. Set by chief_academic only. | - |
 | `storage_path` | text | yes |  | school/owner/document/version.ext, generated by the database. The only path storage policies accept. | - |
 | `file_label` | text | yes |  | Original file name, sanitised, at most 100 characters. Display only. | P4 |
@@ -735,7 +760,7 @@ Reference data: the reviewer chain per record type, SLA hours per level and whic
 | `level` | smallint | no | PK | 1 to 4. | - |
 | `role` | app_role | no |  | Role that reviews at this level. Values: `school_admin`, `head_teacher`, `deputy_head`, `chief_academic`, `assistant_academic`, `senior_discipline`, `assistant_discipline`, `duty_teacher`, `class_teacher`, `subject_teacher`, `storekeeper`. | - |
 | `is_override` | boolean | no |  | True for the head_teacher last resort. Needs a written comment (BR-030). | - |
-| `default_sla_hours` | integer | yes |  | Hours after submission before this level may act. Null for level 1. Simplified from school hours and days. | - |
+| `default_sla_hours` | integer | yes |  | School hours after submission before this level may act, counted on school days between opening and closing time. Null for level 1. One school day is 8 school hours at the default opening hours. | - |
 
 ### `review_events`
 

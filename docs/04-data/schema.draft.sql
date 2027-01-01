@@ -26,8 +26,9 @@
 --   * Roles owning definer functions: the run used the superuser. On Supabase the owner is postgres
 --     (BYPASSRLS). A dedicated non-login owner role (authorization-and-tenancy.md section 6 rule 8) is
 --     still to be designed.
---   * Anything that needs the calendar of a real school (school-day SLA counting is simplified to
---     elapsed hours, the back-date rule is a hard limit with no deputy_head approval path yet).
+--   * Anything that needs the calendar of a real school: school-time SLA counting (private.school_deadline)
+--     is tested against a generated calendar only, and the back-date rule is a hard limit with no
+--     deputy_head approval path yet (OQ-025).
 --
 -- CONVENTIONS
 --   * Every school-owned table has school_id, every parent has unique (school_id, id), every child uses
@@ -57,10 +58,17 @@ grant usage on schema private to authenticated, service_role;
 -- Supabase creates tables with ALL privileges for anon and authenticated by default.
 -- Remove that default here, then grant only what each table needs (section 12).
 alter default privileges in schema public revoke all on tables from anon, authenticated;
--- New functions must not be executable by PUBLIC (the PostgreSQL default). This form is global for the
--- migration role, a schema-scoped REVOKE cannot remove the built-in default.
+-- New functions must not be executable by PUBLIC (the PostgreSQL default). The built-in PUBLIC default is
+-- global, so it can only be removed with the global form. Supabase adds schema-scoped defaults that grant
+-- execute on functions in public to anon and authenticated, and a global REVOKE does not cancel those. Each
+-- needs its own schema-scoped REVOKE, run here as the migration role that creates the functions.
+-- Defaults belong to the role that runs the ALTER, so every later migration must run as the same role and
+-- the self-check in section 22 fails the migration if any function ends up executable by anon, PUBLIC, or
+-- (in schema private) by authenticated outside the allow-list of section 20. That check is the CI lint.
 alter default privileges revoke execute on functions from public;
 alter default privileges revoke execute on functions from anon;
+alter default privileges in schema public revoke execute on functions from anon, authenticated;
+alter default privileges in schema private revoke execute on functions from anon, authenticated;
 
 -- =============================================================================
 -- 1. Enumerated types
@@ -136,7 +144,7 @@ language sql immutable set search_path = '' as $$
     'followup.created','followup.explanation','followup.promised','followup.rescheduled',
     'followup.makeup_reported','followup.confirmed','followup.report_rejected',
     'followup.waiver_requested','followup.waived','followup.closed',
-    'review.override','export.created','support.granted','support.revoked','support.used',
+    'review.override','export.created','support.granted','support.confirmed','support.revoked','support.used',
     'retention.attendance_archived','retention.student_pseudonymised']);
 $$;
 
@@ -168,8 +176,16 @@ create table public.school_settings (
   live_window_years    smallint not null default 2 check (live_window_years between 1 and 10), -- ADR-0011
   audit_retention_years smallint not null default 5 check (audit_retention_years between 1 and 15), -- BR-019
   mfa_roles            public.app_role[] not null default array['school_admin']::public.app_role[], -- FR-AUT-005, FR-AUT-006
+  -- Calendar facts are data (OQ-018). working_days are ISO weekdays (1 = Monday). The opening hours define a
+  -- "school hour" for review deadlines (ADR-0003). 1 school day = day_end - day_start = 8 school hours by default.
+  working_days         smallint[] not null default array[1,2,3,4,5]::smallint[]
+                         check (cardinality(working_days) between 1 and 7 and working_days <@ array[1,2,3,4,5,6,7]::smallint[]),
+  day_start            time not null default '07:30',
+  day_end              time not null default '15:30',
+  -- Review deadlines in school hours: {"attendance": {"2": 3, "3": 8, "4": 16}, "lesson": {"2": 8}}. Overrides default_sla_hours.
   sla_hours_override   jsonb not null default '{}'::jsonb check (jsonb_typeof(sla_hours_override) = 'object'),
-  updated_at           timestamptz not null default now()
+  updated_at           timestamptz not null default now(),
+  check (day_end > day_start)
 );
 
 -- A person. One account, many schools. Contact data lives in profile_contacts.
@@ -433,19 +449,29 @@ create table public.delegations (
   check (delegate_membership_id is null or delegate_membership_id <> delegator_membership_id)
 );
 
--- Time-boxed read-only support access granted by the school (FR-SCH-005).
+-- Time-boxed read-only support access granted by the school (FR-SCH-005). Three locks: the grantee must be
+-- platform staff (trigger, and again at read time), the grant covers only the named tables (no student,
+-- mark, staff or lesson table can be named), and it has no effect until head_teacher or deputy_head confirms.
 create table public.support_grants (
   id                        uuid primary key default gen_random_uuid(),
   school_id                 uuid not null references public.schools(id),
   grantee_profile_id        uuid not null references public.profiles(id),
   granted_by_membership_id  uuid not null,
   read_only                 boolean not null default true check (read_only),
+  scopes                    text[] not null check (cardinality(scopes) > 0 and scopes <@ array[
+                              'school_settings','academic_years','terms','levels','streams','subjects','class_subjects',
+                              'periods','timetable_slots','holidays','attendance_summaries']),
+  confirmed_by_membership_id uuid,
+  confirmed_at              timestamptz,
   starts_at                 timestamptz not null default now(),
   expires_at                timestamptz not null,
   revoked_at                timestamptz,
   unique (school_id, id),
   foreign key (school_id, granted_by_membership_id) references public.memberships (school_id, id),
-  check (expires_at > starts_at and expires_at <= starts_at + interval '7 days')
+  foreign key (school_id, confirmed_by_membership_id) references public.memberships (school_id, id),
+  check (expires_at > starts_at and expires_at <= starts_at + interval '7 days'),
+  check ((confirmed_at is null) = (confirmed_by_membership_id is null)),
+  check (confirmed_by_membership_id is null or confirmed_by_membership_id <> granted_by_membership_id)   -- second person
 );
 
 create table public.recovery_codes (
@@ -575,6 +601,30 @@ create table public.staff_attendance (
   foreign key (school_id, entered_by_membership_id) references public.memberships (school_id, id),
   check (entered_by_membership_id <> membership_id),                               -- FR-STF-002
   check ((presence = 'absent') = (absence_reason is not null))
+);
+
+-- Discipline follow-up of an absent student (FR-ATT-007, Should, R2): contact made, outcome, next action date.
+-- Only for a student who is absent in the APPROVED marks of the session, so the head sees approved data only.
+-- No medical detail (BR-012). The free note is cleared when the student is pseudonymised (ADR-0011).
+create table public.absentee_followups (
+  id                       uuid primary key default gen_random_uuid(),
+  school_id                uuid not null references public.schools(id),
+  session_id               uuid not null,
+  student_id               uuid not null,
+  contact_kind             text not null check (contact_kind in ('phone','visit','letter','none')),
+  contacted_on             date,
+  outcome                  text not null check (outcome in ('pending','reached_guardian','not_reached','returned_to_school','transferred','other')),
+  next_action_on           date,
+  note                     text check (char_length(note) <= 500),
+  entered_by_membership_id uuid not null,
+  created_at               timestamptz not null default now(),
+  updated_at               timestamptz not null default now(),
+  unique (school_id, id),
+  foreign key (school_id, session_id) references public.attendance_sessions (school_id, id),
+  foreign key (school_id, student_id) references public.students (school_id, id),
+  foreign key (school_id, entered_by_membership_id) references public.memberships (school_id, id),
+  check (contact_kind = 'none' or contacted_on is not null),
+  check (next_action_on is null or contacted_on is null or next_action_on >= contacted_on)
 );
 
 -- =============================================================================
@@ -822,7 +872,7 @@ create table public.review_chains (
   level             smallint not null check (level between 1 and 4),
   role              public.app_role not null,
   is_override       boolean not null default false,
-  default_sla_hours integer check (default_sla_hours > 0),        -- hours after submission before this level may act
+  default_sla_hours integer check (default_sla_hours > 0),        -- SCHOOL hours after submission before this level may act (1 school day = 8)
   primary key (record_type, level),
   check ((level = 1) = (default_sla_hours is null))
 );
@@ -915,6 +965,7 @@ create index support_grants_grantee_idx     on public.support_grants (grantee_pr
 create index enrolments_stream_idx          on public.enrolments (school_id, stream_id, valid_from);
 create index attendance_sessions_day_idx    on public.attendance_sessions (school_id, day, status);
 create index attendance_marks_student_idx   on public.attendance_marks (school_id, student_id);
+create index absentee_followups_session_idx on public.absentee_followups (school_id, session_id, student_id);
 create index staff_attendance_day_idx       on public.staff_attendance (school_id, day, status);
 create index lesson_records_teacher_idx     on public.lesson_records (school_id, teacher_membership_id, occurrence_date);
 create index lesson_records_status_idx      on public.lesson_records (school_id, status);
@@ -939,19 +990,23 @@ end $$;
 
 -- Reference rows: the review chains. Levels above 1 become eligible after the SLA, or earlier by
 -- delegation, exclusion or vacancy (ADR-0003). Staff attendance is never an input (BR-028).
+-- SLA values are SCHOOL hours counted from submission (one school day = 8 school hours at the default opening hours):
+--   attendance   level 2 after 3 school hours, level 3 after 1 school day (8), level 4 after 2 school days (16)
+--   lesson, document   level 2 after 1 school day (8), level 3 after 2 school days (16)
+--   staff attendance   level 2 after 1 school day (8)
 insert into public.review_chains (record_type, level, role, is_override, default_sla_hours) values
   ('attendance','1','senior_discipline',   false, null),
   ('attendance','2','assistant_discipline',false, 3),
-  ('attendance','3','deputy_head',         false, 24),
-  ('attendance','4','head_teacher',        true,  48),
+  ('attendance','3','deputy_head',         false, 8),
+  ('attendance','4','head_teacher',        true,  16),
   ('lesson',    '1','chief_academic',      false, null),
-  ('lesson',    '2','deputy_head',         false, 24),
-  ('lesson',    '3','head_teacher',        true,  48),
+  ('lesson',    '2','deputy_head',         false, 8),
+  ('lesson',    '3','head_teacher',        true,  16),
   ('document',  '1','chief_academic',      false, null),
-  ('document',  '2','deputy_head',         false, 24),
-  ('document',  '3','head_teacher',        true,  48),
+  ('document',  '2','deputy_head',         false, 8),
+  ('document',  '3','head_teacher',        true,  16),
   ('staff_attendance','1','deputy_head',   false, null),
-  ('staff_attendance','2','head_teacher',  false, 24);
+  ('staff_attendance','2','head_teacher',  false, 8);
 
 -- =============================================================================
 -- 12. Helper functions (schema private)
@@ -990,28 +1045,16 @@ language sql stable security definer set search_path = '' as $$
     and p_school in (select private.my_school_ids());        -- school status and temporary password apply everywhere
 $$;
 
+-- Internal: takes any school id, so it is NOT granted to users (it would reveal the time zone of a foreign school).
+-- Policies use my_school_today, which answers only for the caller's own schools.
 create function private.school_today(p_school uuid) returns date
 language sql stable security definer set search_path = '' as $$
   select (pg_catalog.now() at time zone s.timezone)::date from public.schools s where s.id = p_school;
 $$;
 
-create function private.has_support_grant(p_school uuid) returns boolean
+create function private.my_school_today(p_school uuid) returns date
 language sql stable security definer set search_path = '' as $$
-  select exists (
-    select 1 from public.support_grants g
-    join public.schools s on s.id = g.school_id
-    where g.school_id = p_school and g.grantee_profile_id = auth.uid()
-      and g.revoked_at is null and pg_catalog.now() >= g.starts_at and pg_catalog.now() < g.expires_at
-      and s.status <> 'archived');
-$$;
-
--- Members plus valid support grants. Used only by the SELECT tenant floor.
-create function private.readable_school_ids() returns setof uuid
-language sql stable security definer set search_path = '' as $$
-  select private.my_school_ids()
-  union
-  select g.school_id from public.support_grants g
-  where g.grantee_profile_id = auth.uid() and private.has_support_grant(g.school_id);
+  select private.school_today(p_school) where p_school in (select private.my_school_ids());
 $$;
 
 create function private.is_platform_admin() returns boolean
@@ -1021,6 +1064,31 @@ language sql stable security definer set search_path = '' as $$
     join public.profiles p on p.id = a.profile_id
     where a.profile_id = auth.uid() and not p.must_change_password)
     and private.aal_is2();                                   -- FR-AUT-005: two-factor is mandatory
+$$;
+
+-- A support grant counts only when the school leadership confirmed it (a second person), the grantee is
+-- platform staff with a two-factor session, and the table is inside the granted scope (FR-SCH-005).
+-- p_table null asks "any valid grant for this school" (used by the tenant floor).
+create function private.has_support_grant(p_school uuid, p_table text default null) returns boolean
+language sql stable security definer set search_path = '' as $$
+  select exists (
+    select 1 from public.support_grants g
+    join public.schools s on s.id = g.school_id
+    where g.school_id = p_school and g.grantee_profile_id = auth.uid()
+      and g.confirmed_at is not null
+      and g.revoked_at is null and pg_catalog.now() >= g.starts_at and pg_catalog.now() < g.expires_at
+      and s.status <> 'archived'
+      and (p_table is null or p_table = any (g.scopes)))
+    and private.is_platform_admin();
+$$;
+
+-- Members plus valid support grants. Used only by the SELECT tenant floor.
+create function private.readable_school_ids() returns setof uuid
+language sql stable security definer set search_path = '' as $$
+  select private.my_school_ids()
+  union
+  select g.school_id from public.support_grants g
+  where g.grantee_profile_id = auth.uid() and private.has_support_grant(g.school_id);
 $$;
 
 create function private.is_on_duty(p_school uuid) returns boolean
@@ -1085,12 +1153,48 @@ language sql stable security definer set search_path = '' as $$
       and e.stream_id in (select private.my_stream_ids(p_school)));
 $$;
 
+-- Internal helper, not granted to users (it takes a school id and does not compare it with the caller's schools).
+-- The school's own working days decide (school_settings.working_days), so a Saturday school is a setting.
 create function private.is_school_day(p_school uuid, p_day date) returns boolean
 language sql stable security definer set search_path = '' as $$
   select exists (select 1 from public.terms t where t.school_id = p_school and p_day between t.starts_on and t.ends_on)
      and not exists (select 1 from public.holidays h where h.school_id = p_school and h.on_date = p_day)
-     and extract(isodow from p_day) between 1 and 5;
+     and exists (select 1 from public.school_settings ss
+                 where ss.school_id = p_school and pg_catalog.date_part('isodow', p_day)::smallint = any (ss.working_days));
 $$;
+
+-- The instant when p_minutes of SCHOOL time have passed after p_from: only minutes between day_start and
+-- day_end of a school day count (ADR-0003, FR-ATT-004). A Friday 14:00 submission with a 3 hour deadline
+-- ends Monday 09:00 at the default hours. Beyond the last term with a calendar the remaining minutes count
+-- as elapsed time, so the function always terminates. Internal, not granted to users.
+create function private.school_deadline(p_school uuid, p_from timestamptz, p_minutes integer) returns timestamptz
+language plpgsql stable security definer set search_path = '' as $$
+declare
+  ss public.school_settings; tz text; v_local timestamp; v_d date; v_open timestamp; v_close timestamp;
+  v_from timestamp; v_left integer := p_minutes; v_avail integer; v_last date; v_round integer := 0;
+begin
+  select * into ss from public.school_settings x where x.school_id = p_school;
+  select s.timezone into tz from public.schools s where s.id = p_school;
+  if ss.school_id is null or tz is null then return p_from + pg_catalog.make_interval(mins => p_minutes); end if;
+  select pg_catalog.max(t.ends_on) into v_last from public.terms t where t.school_id = p_school;
+  v_local := p_from at time zone tz;
+  v_d := v_local::date;
+  while v_d <= coalesce(v_last, v_d) and v_round < 800 loop
+    v_round := v_round + 1;
+    if private.is_school_day(p_school, v_d) then
+      v_open := v_d + ss.day_start; v_close := v_d + ss.day_end;
+      if v_local < v_close then
+        v_from := greatest(v_local, v_open);
+        v_avail := (pg_catalog.date_part('epoch', v_close - v_from) / 60)::integer;
+        if v_avail >= v_left then return (v_from + pg_catalog.make_interval(mins => v_left)) at time zone tz; end if;
+        v_left := v_left - v_avail;
+      end if;
+    end if;
+    v_d := v_d + 1;
+  end loop;
+  -- past the end of the calendar: the rest counts as elapsed time after the last school minute
+  return (greatest(v_local, (v_d + time '00:00')) + pg_catalog.make_interval(mins => v_left)) at time zone tz;
+end $$;
 
 -- School days in the range (p_from, p_to]. Used for the back-date limit (FR-ATT-011).
 create function private.school_days_after(p_school uuid, p_from date, p_to date) returns integer
@@ -1250,7 +1354,7 @@ begin
         v_basis := case when v_prev_total = 0 then 'vacant'::public.review_basis
                         when v_prev_after = 0 then 'exclusion'::public.review_basis
                         else 'delegation'::public.review_basis end;
-      elsif p_at >= coalesce(p_submitted_at, p_at) + pg_catalog.make_interval(hours => v_sla) then
+      elsif p_at >= private.school_deadline(p_school, coalesce(p_submitted_at, p_at), v_sla * 60) then   -- school hours
         v_elig := true; v_basis := 'timeout';
       else
         v_elig := false; v_basis := null;
@@ -1303,6 +1407,30 @@ begin
   o_level := r.lvl;
   o_basis := case when r.is_override then 'override'::public.review_basis else r.basis end;
 end $$;
+
+-- Is the caller one of the people who may review this item right now (same inputs as review_gate)?
+-- This lets the head teacher read an item at the moment it reaches the head's level, so the override is
+-- informed, and not before (roles-and-permissions.md rule 4, AT-004). It answers only about the caller, so it is
+-- safe to grant: a foreign school id gives false because my_membership is null there.
+create function private.can_review_now(p_school uuid, p_type public.review_record_type, p_excluded uuid[], p_submitted_at timestamptz)
+returns boolean language plpgsql stable security definer set search_path = '' as $$
+declare v_me uuid := private.my_membership(p_school);
+begin
+  if v_me is null or v_me = any (pg_catalog.array_remove(coalesce(p_excluded, '{}'::uuid[]), null)) then return false; end if;
+  return exists (select 1 from private.review_eligibility(p_school, p_type, p_excluded, p_submitted_at, pg_catalog.now()) e
+                 where e.eligible and v_me = any (e.holders));
+end $$;
+
+-- Is p_membership a discipline master of the caller's school today? Used by the staff attendance policy so that
+-- deputy_head may enter the attendance of a discipline master (state-machines.md section 5).
+create function private.is_discipline_master(p_school uuid, p_membership uuid) returns boolean
+language sql stable security definer set search_path = '' as $$
+  select p_school in (select private.my_school_ids())
+     and exists (select 1 from public.role_assignments ra
+                 where ra.school_id = p_school and ra.membership_id = p_membership
+                   and ra.role in ('senior_discipline','assistant_discipline')
+                   and private.school_today(p_school) between ra.valid_from and coalesce(ra.valid_to, 'infinity'::date));
+$$;
 
 -- Write the review record, the audit row and the notification for the author. One place, so no review skips any.
 create function private.finish_review(p_school uuid, p_type public.review_record_type, p_record uuid,
@@ -1462,14 +1590,27 @@ begin
   return new;
 end $$;
 
+-- A person cannot be given a reviewer role without the leadership hearing about it. The insert policy already
+-- refuses a school_admin who grants a role to their own membership; this alert covers the remaining path, a
+-- second person granting it (FR-USR-007). Users only: fixtures, jobs and create_school run without a caller.
 create function private.role_assignments_after_insert() returns trigger
 language plpgsql security definer set search_path = '' as $$
+declare v_to uuid[];
 begin
   update public.profiles p set mfa_required = true
    where p.id = (select m.profile_id from public.memberships m where m.school_id = new.school_id and m.id = new.membership_id)
      and exists (select 1 from public.school_settings ss where ss.school_id = new.school_id and new.role = any (ss.mfa_roles));
   perform private.audit_write(new.school_id, 'role.assigned', 'role_assignment', new.id,
           pg_catalog.jsonb_build_object('role', new.role::text));
+  if auth.uid() is not null and new.role in ('head_teacher','deputy_head','chief_academic','assistant_academic','senior_discipline','assistant_discipline') then
+    v_to := array(select distinct h from pg_catalog.unnest(
+                    private.role_holders(new.school_id, 'head_teacher') || private.role_holders(new.school_id, 'deputy_head')
+                    || private.role_holders(new.school_id, 'school_admin')) h
+                  where h <> new.membership_id and h <> coalesce(private.my_membership(new.school_id), new.membership_id));
+    if pg_catalog.cardinality(v_to) > 0 then
+      perform private.notify(new.school_id, v_to, 'role.reviewer_granted', 'role_assignment', new.id);
+    end if;
+  end if;
   return new;
 end $$;
 
@@ -1488,6 +1629,29 @@ create function private.delegations_after_insert() returns trigger
 language plpgsql security definer set search_path = '' as $$
 begin
   perform private.audit_write(new.school_id, 'delegation.created', 'delegation', new.id);
+  return new;
+end $$;
+
+create function private.support_grants_validate() returns trigger
+language plpgsql security definer set search_path = '' as $$
+begin
+  if not exists (select 1 from public.platform_admins a where a.profile_id = new.grantee_profile_id) then
+    raise exception 'grantee_not_platform_staff' using errcode = '23514';
+  end if;
+  return new;
+end $$;
+
+create function private.absentee_followups_validate() returns trigger
+language plpgsql security definer set search_path = '' as $$
+declare s public.attendance_sessions;
+begin
+  select * into s from public.attendance_sessions x where x.school_id = new.school_id and x.id = new.session_id;
+  if not found or s.approved_revision_no is null then raise exception 'session_not_approved' using errcode = '23514'; end if;
+  if not exists (select 1 from public.attendance_marks m
+                 where m.school_id = new.school_id and m.session_id = new.session_id and m.revision_no = s.approved_revision_no
+                   and m.student_id = new.student_id and m.status <> 'present') then
+    raise exception 'student_not_absent' using errcode = '23514';                        -- only for a student marked absent in the approved set
+  end if;
   return new;
 end $$;
 
@@ -1535,8 +1699,12 @@ create trigger role_assignments_after_update after update on public.role_assignm
   for each row execute function private.role_assignments_after_update();
 create trigger delegations_after_insert after insert on public.delegations
   for each row execute function private.delegations_after_insert();
+create trigger support_grants_validate before insert on public.support_grants
+  for each row execute function private.support_grants_validate();
 create trigger support_grants_audit after insert or update on public.support_grants
   for each row execute function private.support_grants_audit();
+create trigger absentee_followups_validate before insert on public.absentee_followups
+  for each row execute function private.absentee_followups_validate();
 create trigger school_settings_after_update after update on public.school_settings
   for each row execute function private.settings_after_update();
 create trigger audit_log_no_update before update or delete on public.audit_log
@@ -1545,7 +1713,7 @@ create trigger audit_log_no_update before update or delete on public.audit_log
 do $$ declare t text; begin
   foreach t in array array['schools','memberships','role_assignments','students','enrolments','attendance_sessions',
     'attendance_marks','attendance_summaries','staff_attendance','lesson_records','documents','document_versions',
-    'lesson_followups','followup_events','review_events','exercises','timetable_slots'] loop
+    'lesson_followups','followup_events','review_events','exercises','timetable_slots','absentee_followups'] loop
     execute format('create trigger %I before delete on public.%I for each row execute function private.block_user_delete()',
                    t || '_no_user_delete', t);
   end loop;
@@ -1994,7 +2162,7 @@ language plpgsql security definer set search_path = '' as $$
 declare v_me uuid; v_replay jsonb; v_resp jsonb; v_n integer;
 begin
   v_me := private.my_membership(p_school_id);   -- p_school_id only selects which of the caller's schools is meant
-  if v_me is null or not private.has_any_role(p_school_id, 'senior_discipline','assistant_discipline') then
+  if v_me is null or not private.has_any_role(p_school_id, 'senior_discipline','assistant_discipline','deputy_head') then
     raise exception 'not_allowed' using errcode = '42501';
   end if;
   v_replay := private.idem_begin(p_school_id, p_request_id, 'submit_staff_attendance', p_day::text);
@@ -2007,6 +2175,24 @@ begin
           pg_catalog.jsonb_build_object('count', v_n), p_request_id);
   v_resp := pg_catalog.jsonb_build_object('submitted', v_n);
   return private.idem_end(p_school_id, p_request_id, v_resp);
+end $$;
+
+-- Counts by presence for approved rows only. school_admin, chief and assistant academic read numbers, not names
+-- or absence reasons (matrix: "R (counts)"). Roles that may read the rows use the table.
+create function public.staff_attendance_counts(p_school_id uuid, p_from date, p_to date)
+returns table (day date, present bigint, late bigint, absent bigint)
+language plpgsql stable security definer set search_path = '' as $$
+begin
+  if private.my_membership(p_school_id) is null
+     or not private.has_any_role(p_school_id, 'school_admin','head_teacher','deputy_head') then
+    raise exception 'not_allowed' using errcode = '42501';
+  end if;
+  return query
+    select a.day, pg_catalog.count(*) filter (where a.presence = 'present'), pg_catalog.count(*) filter (where a.presence = 'late'),
+           pg_catalog.count(*) filter (where a.presence = 'absent')
+    from public.staff_attendance a
+    where a.school_id = p_school_id and a.status = 'approved' and a.day between p_from and p_to
+    group by a.day order by a.day;
 end $$;
 
 create function public.review_staff_attendance(p_request_id uuid, p_id uuid, p_decision public.review_decision,
@@ -2044,6 +2230,7 @@ create function public.followup_act(p_request_id uuid, p_followup_id uuid, p_act
 language plpgsql security definer set search_path = '' as $$
 declare f public.lesson_followups; l public.lesson_records; m public.lesson_records; v_me uuid; v_replay jsonb; v_resp jsonb;
         v_from public.followup_state; v_kind text; v_limit integer; v_teacher_ok boolean; v_event text; v_role public.app_role;
+        v_chief_avail boolean;
 begin
   select * into f from public.lesson_followups x where x.id = p_followup_id for update;
   v_me := case when f.id is null then null else private.my_membership(f.school_id) end;
@@ -2101,6 +2288,18 @@ begin
     if not private.has_any_role(f.school_id, 'chief_academic','deputy_head','assistant_academic') then raise exception 'not_allowed' using errcode = '42501'; end if;
     if v_me = l.teacher_membership_id then raise exception 'no_self_review' using errcode = '42501';
     end if;
+    -- matrix: the chief confirms. The assistant only confirms a teacher report. The deputy only when no chief is available
+    -- (no chief holder other than the teacher concerned, or every one of them has declared unavailability for lessons).
+    if not private.has_role(f.school_id, 'chief_academic') and private.has_role(f.school_id, 'deputy_head')
+       and not (p_action = 'confirm' and private.has_role(f.school_id, 'assistant_academic')) then
+      select exists (select 1 from pg_catalog.unnest(private.role_holders(f.school_id, 'chief_academic')) h
+                     where h <> l.teacher_membership_id
+                       and not exists (select 1 from public.delegations d
+                                       where d.school_id = f.school_id and d.delegator_membership_id = h and 'lesson' = any (d.record_types)
+                                         and private.school_today(f.school_id) between d.valid_from and d.valid_to))
+        into v_chief_avail;
+      if v_chief_avail then raise exception 'chief_available' using errcode = '42501'; end if;
+    end if;
     if p_action = 'confirm' then
       if f.state <> 'makeup_reported' then raise exception 'invalid_state' using errcode = '55000'; end if;
       select * into m from public.lesson_records x where x.school_id = f.school_id and x.id = f.makeup_lesson_record_id;
@@ -2135,7 +2334,9 @@ begin
     values (f.school_id, f.id, 'report_rejected', v_from, f.state, v_me, left(p_note, 500));
 
   elsif p_action = 'waive' then                                                          -- FR-FUP-008, BR-025: two parties
-    if f.state not in ('recorded','explanation_received') then raise exception 'invalid_state' using errcode = '55000'; end if;
+    -- also from promised (which includes overdue) and makeup_reported: a teacher who left never makes up the lesson
+    if f.state not in ('recorded','explanation_received','promised','makeup_reported') then raise exception 'invalid_state' using errcode = '55000'; end if;
+    if v_me = l.teacher_membership_id then raise exception 'no_self_review' using errcode = '42501'; end if;   -- neither party may be the teacher concerned
     v_role := case when private.has_role(f.school_id, 'chief_academic') then 'chief_academic'::public.app_role
                    when private.has_role(f.school_id, 'deputy_head') then 'deputy_head'::public.app_role end;
     if v_role is null then raise exception 'not_allowed' using errcode = '42501'; end if;
@@ -2173,6 +2374,28 @@ begin
 end $$;
 
 -- 16.6 Accounts and schools ------------------------------------------------------------
+
+-- A support grant made by school_admin does nothing until head_teacher or deputy_head confirms it (FR-SCH-005).
+create function public.confirm_support_grant(p_request_id uuid, p_grant_id uuid) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare g public.support_grants; v_me uuid; v_replay jsonb; v_resp jsonb;
+begin
+  select * into g from public.support_grants x where x.id = p_grant_id for update;
+  v_me := case when g.id is null then null else private.my_membership(g.school_id) end;
+  if v_me is null or not private.has_any_role(g.school_id, 'head_teacher','deputy_head') then
+    raise exception 'not_allowed' using errcode = '42501';
+  end if;
+  v_replay := private.idem_begin(g.school_id, p_request_id, 'confirm_support_grant', p_grant_id::text);
+  if v_replay is not null then return v_replay; end if;
+  if v_me = g.granted_by_membership_id then raise exception 'second_party_needed' using errcode = '42501'; end if;
+  if g.confirmed_at is not null or g.revoked_at is not null or g.expires_at <= pg_catalog.now() then
+    raise exception 'invalid_state' using errcode = '55000';
+  end if;
+  update public.support_grants set confirmed_by_membership_id = v_me, confirmed_at = pg_catalog.now() where id = g.id;
+  perform private.audit_write(g.school_id, 'support.confirmed', 'support_grant', g.id, null, p_request_id);
+  v_resp := pg_catalog.jsonb_build_object('id', g.id, 'confirmed', true);
+  return private.idem_end(g.school_id, p_request_id, v_resp);
+end $$;
 
 -- Called by the app after the identity service accepted the new password (BR-038).
 create function public.complete_password_change() returns void
@@ -2247,6 +2470,7 @@ begin
          admission_no = pg_catalog.md5(admission_no || id::text), date_of_birth = null,
          pseudonymised_at = pg_catalog.now()
    where school_id = p_school and id = p_student and pseudonymised_at is null;
+  update public.absentee_followups set note = null where school_id = p_school and student_id = p_student;   -- free text may name people
   perform private.audit_write(p_school, 'retention.student_pseudonymised', 'student', p_student);
 end $$;
 
@@ -2282,9 +2506,12 @@ begin
                     with check (school_id in (select private.my_school_ids()))', t);
     execute format('create policy tenant_floor_delete on public.%I as restrictive for delete to authenticated
                     using (school_id in (select private.my_school_ids()))', t);
-    if t not in ('client_requests','notification_outbox','notifications') then
+    -- A support grant names tables (support_grants.scopes). Only structure tables and approved counts can be named.
+    -- The list must equal the check constraint on support_grants.scopes (test T14.14).
+    if t = any (array['school_settings','academic_years','terms','levels','streams','subjects','class_subjects',
+                      'periods','timetable_slots','holidays','attendance_summaries']) then
       execute format('create policy support_read on public.%I for select to authenticated
-                      using (private.has_support_grant(school_id))', t);
+                      using (private.has_support_grant(school_id, %L))', t, t);
     end if;
   end loop;
 end $$;
@@ -2360,7 +2587,8 @@ begin
     ('memberships',      '''school_admin''')
   ) v(t, roles)
   loop
-    execute format('create policy %I on public.%I for select to authenticated using (true)', r.t || '_select', r.t);
+    -- members of the school only: the floor admits support grantees too, and a grantee must get named tables only
+    execute format('create policy %I on public.%I for select to authenticated using (school_id in (select private.my_school_ids()))', r.t || '_select', r.t);
     if r.roles <> '' then
       execute format('create policy %I on public.%I for insert to authenticated
                       with check (private.has_any_role(school_id, %s))', r.t || '_insert', r.t, r.roles);
@@ -2384,8 +2612,10 @@ create policy subtopics_update_assistant on public.subtopics for update to authe
 create policy role_assignments_select on public.role_assignments for select to authenticated
   using (membership_id = private.my_membership(school_id)
          or private.has_any_role(school_id, 'school_admin','head_teacher','deputy_head'));
+-- A school_admin cannot grant a role to their own membership (FR-USR-007). Another school_admin, or the platform
+-- staff through create_school, must do it. Reviewer roles granted to anyone raise an alert (trigger).
 create policy role_assignments_insert on public.role_assignments for insert to authenticated
-  with check (private.has_role(school_id, 'school_admin'));
+  with check (private.has_role(school_id, 'school_admin') and membership_id <> private.my_membership(school_id));
 create policy role_assignments_update on public.role_assignments for update to authenticated
   using (private.has_role(school_id, 'school_admin')) with check (private.has_role(school_id, 'school_admin'));
 
@@ -2404,7 +2634,8 @@ create policy delegations_update on public.delegations for update to authenticat
 create policy support_grants_select on public.support_grants for select to authenticated
   using (grantee_profile_id = auth.uid() or private.has_role(school_id, 'school_admin'));
 create policy support_grants_insert on public.support_grants for insert to authenticated
-  with check (private.has_role(school_id, 'school_admin') and granted_by_membership_id = private.my_membership(school_id));
+  with check (private.has_role(school_id, 'school_admin') and granted_by_membership_id = private.my_membership(school_id)
+              and confirmed_at is null and confirmed_by_membership_id is null and revoked_at is null);
 create policy support_grants_update on public.support_grants for update to authenticated
   using (private.has_role(school_id, 'school_admin')) with check (private.has_role(school_id, 'school_admin'));
 
@@ -2436,12 +2667,17 @@ create policy attendance_sessions_select on public.attendance_sessions for selec
          or private.is_class_teacher_of(school_id, stream_id));
 
 -- Names and marks: deputy and discipline see every revision, the class teacher sees the own stream,
--- the head sees approved figures only (FR-ATT-009, AT-004).
+-- the head sees approved figures, plus the set under review from the moment the head is an eligible reviewer (FR-ATT-009, AT-004, AT-113).
 create policy attendance_marks_select on public.attendance_marks for select to authenticated
   using (private.has_any_role(school_id, 'deputy_head','senior_discipline','assistant_discipline')
          or exists (select 1 from public.attendance_sessions s
                     where s.school_id = attendance_marks.school_id and s.id = attendance_marks.session_id
                       and ((s.approved_revision_no = attendance_marks.revision_no and private.has_role(s.school_id, 'head_teacher'))
+                           -- the head also reads the set under review once it reaches the head's level (override is informed)
+                           or (s.status in ('submitted','revising') and attendance_marks.revision_no = s.revision_no
+                               and private.has_role(s.school_id, 'head_teacher')
+                               and private.can_review_now(s.school_id, 'attendance',
+                                     array[s.entered_by_membership_id, s.submitted_by_membership_id], s.submitted_at))
                            or private.is_class_teacher_of(s.school_id, s.stream_id))));
 create policy attendance_marks_update on public.attendance_marks for update to authenticated
   using (exists (select 1 from public.attendance_sessions s
@@ -2459,24 +2695,33 @@ create policy attendance_summaries_select on public.attendance_summaries for sel
          or private.is_class_teacher_of(school_id, stream_id));
 
 create policy staff_attendance_select on public.staff_attendance for select to authenticated
-  using (private.has_any_role(school_id, 'school_admin','deputy_head','chief_academic','assistant_academic','senior_discipline','assistant_discipline')
-         or (status = 'approved' and private.has_role(school_id, 'head_teacher'))
+  using (private.has_any_role(school_id, 'deputy_head','chief_academic','assistant_academic','senior_discipline','assistant_discipline')
+         or (private.has_role(school_id, 'head_teacher')
+             and (status = 'approved' or (status = 'submitted'
+                  and private.can_review_now(school_id, 'staff_attendance', array[entered_by_membership_id, membership_id], submitted_at))))
          or membership_id = private.my_membership(school_id)
          or entered_by_membership_id = private.my_membership(school_id));
+-- Discipline masters enter each other's attendance. deputy_head enters a discipline master's attendance too
+-- (a school with one discipline master, or the other one absent). school_admin reads counts via staff_attendance_counts.
 create policy staff_attendance_insert on public.staff_attendance for insert to authenticated
-  with check (private.has_any_role(school_id, 'senior_discipline','assistant_discipline')
+  with check ((private.has_any_role(school_id, 'senior_discipline','assistant_discipline')
+               or (private.has_role(school_id, 'deputy_head') and private.is_discipline_master(school_id, membership_id)))
               and entered_by_membership_id = private.my_membership(school_id)
               and status = 'draft' and submission_no = 0 and submitted_at is null and approved_at is null);
 create policy staff_attendance_update on public.staff_attendance for update to authenticated
-  using (private.has_any_role(school_id, 'senior_discipline','assistant_discipline')
+  using (private.has_any_role(school_id, 'senior_discipline','assistant_discipline','deputy_head')
          and entered_by_membership_id = private.my_membership(school_id) and status in ('draft','returned'))
-  with check (private.has_any_role(school_id, 'senior_discipline','assistant_discipline')
+  with check (private.has_any_role(school_id, 'senior_discipline','assistant_discipline','deputy_head')
          and entered_by_membership_id = private.my_membership(school_id) and status in ('draft','returned'));
 
 -- 18.7 Teaching ---------------------------------------------------------------------------------------------------
 create policy lesson_records_select on public.lesson_records for select to authenticated
   using (private.has_any_role(school_id, 'school_admin','deputy_head','chief_academic','assistant_academic')
-         or (approved_at is not null and private.has_role(school_id, 'head_teacher'))
+         -- head: approved rows, or an item under review once it reaches the head's level. Not "approved_at is not null":
+         -- that stays set while a revision is pending and would expose pending_revision and revision_reason.
+         or (private.has_role(school_id, 'head_teacher')
+             and (status = 'approved' or (status in ('submitted','revising')
+                  and private.can_review_now(school_id, 'lesson', array[entered_by_membership_id, teacher_membership_id], submitted_at))))
          or teacher_membership_id = private.my_membership(school_id)
          or entered_by_membership_id = private.my_membership(school_id)
          or exists (select 1 from public.timetable_slots ts
@@ -2538,6 +2783,19 @@ create policy evening_reports_select on public.evening_reports for select to aut
   using (private.has_any_role(school_id, 'school_admin','head_teacher','deputy_head','chief_academic','assistant_academic',
                               'senior_discipline','assistant_discipline'));
 
+-- Absent-student follow-up (FR-ATT-007): discipline masters write, deputy and head read, class teacher reads the own stream.
+create policy absentee_followups_select on public.absentee_followups for select to authenticated
+  using (private.has_any_role(school_id, 'head_teacher','deputy_head','senior_discipline','assistant_discipline')
+         or exists (select 1 from public.attendance_sessions s
+                    where s.school_id = absentee_followups.school_id and s.id = absentee_followups.session_id
+                      and private.is_class_teacher_of(s.school_id, s.stream_id)));
+create policy absentee_followups_insert on public.absentee_followups for insert to authenticated
+  with check (private.has_any_role(school_id, 'senior_discipline','assistant_discipline')
+              and entered_by_membership_id = private.my_membership(school_id));
+create policy absentee_followups_update on public.absentee_followups for update to authenticated
+  using (private.has_any_role(school_id, 'senior_discipline','assistant_discipline'))
+  with check (private.has_any_role(school_id, 'senior_discipline','assistant_discipline'));
+
 -- 18.9 Communications -----------------------------------------------------------------------------------------------------
 create policy announcements_select on public.announcements for select to authenticated
   using (author_membership_id = private.my_membership(school_id)
@@ -2562,10 +2820,10 @@ create policy duty_reports_select on public.duty_reports for select to authentic
                                  'senior_discipline','assistant_discipline'));
 create policy duty_reports_insert on public.duty_reports for insert to authenticated
   with check (author_membership_id = private.my_membership(school_id) and private.is_on_duty(school_id)
-              and duty_date = private.school_today(school_id));
+              and duty_date = private.my_school_today(school_id));
 create policy duty_reports_update on public.duty_reports for update to authenticated
-  using (author_membership_id = private.my_membership(school_id) and duty_date = private.school_today(school_id))
-  with check (author_membership_id = private.my_membership(school_id) and duty_date = private.school_today(school_id));
+  using (author_membership_id = private.my_membership(school_id) and duty_date = private.my_school_today(school_id))
+  with check (author_membership_id = private.my_membership(school_id) and duty_date = private.my_school_today(school_id));
 
 create policy notifications_select on public.notifications for select to authenticated
   using (recipient_membership_id = private.my_membership(school_id));
@@ -2625,7 +2883,7 @@ grant insert on public.memberships, public.role_assignments, public.delegations,
   public.academic_years, public.terms, public.levels, public.streams, public.subjects, public.class_subjects,
   public.topics, public.subtopics, public.periods, public.timetable_slots, public.holidays, public.duty_roster,
   public.students, public.enrolments, public.staff_attendance, public.lesson_records, public.exercises,
-  public.documents, public.announcements, public.duty_reports, public.device_tokens
+  public.documents, public.announcements, public.duty_reports, public.device_tokens, public.absentee_followups
   to authenticated;
 
 grant update (name, status, legal_hold) on public.schools to authenticated;
@@ -2636,6 +2894,7 @@ grant update (valid_to) on public.role_assignments, public.delegations to authen
 grant update (revoked_at) on public.support_grants to authenticated;
 grant update (status) on public.attendance_marks to authenticated;
 grant update (presence, absence_reason) on public.staff_attendance to authenticated;
+grant update (contact_kind, contacted_on, outcome, next_action_on, note) on public.absentee_followups to authenticated;
 grant update (outcome, topic_id, subtopic_id, missed_reason, note, document_id) on public.lesson_records to authenticated;
 grant update (given, exercise_count, marked, feedback_given) on public.exercises to authenticated;
 grant update (title, subject_id, stream_id, term_id) on public.documents to authenticated;
@@ -2666,14 +2925,16 @@ begin
   loop
     execute format('grant execute on function %s to authenticated', f);
   end loop;
-  -- Helpers named in policies and views must be callable by the role that evaluates them.
+  -- Helpers named in policies and views must be callable by the role that evaluates them. This is an allow-list:
+  -- every helper that takes a school id and does not check it against the caller's schools (school_today,
+  -- is_school_day, school_deadline, roll_on, role_holders, review_eligibility) stays closed. Section 22 enforces the list.
   for f in select p.oid::regprocedure from pg_proc p
            where p.pronamespace = 'private'::regnamespace
-             and p.proname in ('my_school_ids','readable_school_ids','my_membership','has_role','has_any_role','school_today',
+             and p.proname in ('my_school_ids','readable_school_ids','my_membership','has_role','has_any_role',
                                'is_on_duty','is_platform_admin','aal_is2','my_stream_ids','is_class_teacher_of',
-                               'student_in_my_streams','can_read_document','document_visible','has_support_grant','is_school_day',
-                               'mode_allows_entry','roll_on','can_read_teaching_object','can_upload_teaching_object',
-                               'is_my_tmp_object','is_my_export_object')
+                               'student_in_my_streams','can_read_document','document_visible','has_support_grant',
+                               'mode_allows_entry','my_school_today','can_review_now','is_discipline_master',
+                               'can_read_teaching_object','can_upload_teaching_object','is_my_tmp_object','is_my_export_object')
   loop
     execute format('grant execute on function %s to authenticated', f);
   end loop;
@@ -2717,13 +2978,13 @@ $$;
 create function private.is_my_tmp_object(p_name text) returns boolean
 language sql stable set search_path = '' as $$
   select pg_catalog.split_part(p_name, '/', 2) = auth.uid()::text
-     and pg_catalog.split_part(p_name, '/', 1) ~ '^[0-9a-f-]{36}$'
+     and pg_catalog.split_part(p_name, '/', 1) ~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
      and pg_catalog.split_part(p_name, '/', 1)::uuid in (select private.my_school_ids());
 $$;
 -- exports/{school_id}/{export_id}.zip : school_admin of that school
 create function private.is_my_export_object(p_name text) returns boolean
 language sql stable set search_path = '' as $$
-  select pg_catalog.split_part(p_name, '/', 1) ~ '^[0-9a-f-]{36}$'
+  select pg_catalog.split_part(p_name, '/', 1) ~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
      and private.has_role(pg_catalog.split_part(p_name, '/', 1)::uuid, 'school_admin');
 $$;
 grant execute on function private.can_read_teaching_object(text), private.can_upload_teaching_object(text),
@@ -2766,4 +3027,22 @@ begin
   from pg_class c join pg_namespace n on n.oid = c.relnamespace
   where n.nspname = 'public' and c.relkind = 'v' and not coalesce((select 'security_invoker=true' = any (c.reloptions)), false);
   if bad is not null then raise exception 'views without security_invoker: %', bad; end if;
+
+  -- CI lint for functions (authorization-and-tenancy.md section 6): nothing executable by PUBLIC or anon, and in
+  -- schema private only the allow-list of section 20 executable by authenticated. Extension functions are ignored.
+  select string_agg(p.oid::regprocedure::text, ', ') into bad
+  from pg_proc p
+  where p.pronamespace in ('public'::regnamespace, 'private'::regnamespace)
+    and not exists (select 1 from pg_depend d where d.objid = p.oid and d.deptype = 'e')
+    and (has_function_privilege('anon', p.oid, 'execute') or exists (
+           select 1 from aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) a where a.grantee = 0 and a.privilege_type = 'EXECUTE'));
+  if bad is not null then raise exception 'functions executable by anon or PUBLIC: %', bad; end if;
+  select string_agg(p.oid::regprocedure::text, ', ') into bad
+  from pg_proc p
+  where p.pronamespace = 'private'::regnamespace and has_function_privilege('authenticated', p.oid, 'execute')
+    and p.proname <> all (array['my_school_ids','readable_school_ids','my_membership','has_role','has_any_role','is_on_duty',
+      'is_platform_admin','aal_is2','my_stream_ids','is_class_teacher_of','student_in_my_streams','can_read_document',
+      'document_visible','has_support_grant','mode_allows_entry','my_school_today','can_review_now','is_discipline_master',
+      'can_read_teaching_object','can_upload_teaching_object','is_my_tmp_object','is_my_export_object']);
+  if bad is not null then raise exception 'private functions executable by authenticated outside the allow-list: %', bad; end if;
 end $$;

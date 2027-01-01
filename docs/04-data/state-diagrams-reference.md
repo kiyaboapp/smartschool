@@ -7,7 +7,7 @@ Common rules in the SQL:
 | Rule | SQL mechanism |
 |------|---------------|
 | **G-NSR** no self-review (BR-004) | `private.review_gate` raises `no_self_review` when the caller is in the excluded list (author, submitter, teacher concerned). The same people are also removed from the reviewer sets of every level, so they can never reach a fallback level |
-| **G-ELIG(level)** (ADR-0003) | `private.review_eligibility` returns each level with `eligible` and the `basis` (normal, delegation, timeout, exclusion, vacant). The gate picks the lowest level where the caller is a holder and the level is eligible. Else `not_a_reviewer` (holds no reviewing role for this record) or `not_yet_eligible` (holds one, the level is still closed) |
+| **G-ELIG(level)** (ADR-0003) | `private.review_eligibility` returns each level with `eligible` and the `basis` (normal, delegation, timeout, exclusion, vacant). Timeouts use `private.school_deadline` (school time). The gate picks the lowest level where the caller is a holder and the level is eligible. Else `not_a_reviewer` (holds no reviewing role for this record) or `not_yet_eligible` (holds one, the level is still closed) |
 | Compare and set (BR-029) | The review function passes `p_expected_submission`. It must equal `submission_no` and the status must be `submitted` or `revising`, else `already_reviewed`. The row is locked with `for update` |
 | Reason (BR-005, BR-030) | `return` needs 10 characters, and any action at an override level needs 10 characters (`reason_required`, `override_comment_required`). Check constraints on `review_events` repeat the rule |
 | Idempotency (ADR-0009) | `private.idem_begin` and `idem_end` around the work. Same request id and same content returns the stored response, other content fails with `idempotency_conflict` |
@@ -21,7 +21,7 @@ Stored in `attendance_sessions` (`status`, `revision_no`, `approved_revision_no`
 |------------------------------------|-----------|----------|-------|
 | `[*]` to Draft, open form | Row created with `status = draft`, one mark `present` per student on the roll of the day. Re-calling on a draft or returned session adds and drops students to follow roll changes | `open_attendance` | T3.1, T3.2, T3.6 to T3.8, T3.25 |
 | Draft, mark students | `update attendance_marks set status` allowed by policy only while the session is draft or returned, for the current `revision_no`, for the class teacher of the stream. Column grant limits the update to `status` | direct update | T3.9, T3.21, T4.5 |
-| Draft to Submitted, all students marked | The function counts the roll of that day and the marks of the current set. Any difference is `marks_do_not_match_roll`. Sets `submitted_at`, `submission_no + 1` | `submit_attendance` | T3.24, T4.1 to T4.6 |
+| Draft to Submitted, marks equal the roll | The function counts the roll of that day and the marks of the current set. Any difference is `marks_do_not_match_roll`. Sets `submitted_at`, `submission_no + 1` | `submit_attendance` | T3.24, T4.1 to T4.6 |
 | Submitted to Approved | `status = approved`, `approved_revision_no = revision_no`, `approved_at`. Summaries rewritten from the approved marks. Review row and audit row written | `review_attendance` (approve) | T4.25, T4.27, T4.32, T4.33 |
 | Submitted to Returned | `status = returned`. Reason required | `review_attendance` (return) | T4.23, T4.36 |
 | Returned to Submitted, resubmit | Same function as the first submission. `submission_no` grows, so an old review loses | `submit_attendance` | T4.37 to T4.40 |
@@ -32,6 +32,8 @@ Stored in `attendance_sessions` (`status`, `revision_no`, `approved_revision_no`
 | Not entered | No row exists. Not a stored state (ADR-0004) | none | fixture days without sessions |
 
 What the reports read while a revision waits: `attendance_summaries` and the marks set equal to `approved_revision_no` (view column `is_effective`). T5.5, T5.6, T5.8.
+
+The head teacher reads the marks of the approved set. It reads the set under review (`revision_no` of a `submitted` or `revising` session) only while `private.can_review_now` is true, that is from the moment the head is an eligible reviewer (T4.19 before, T6.13a, T6.15a, T6.15b when eligible). `Approved` has outgoing edges (revision), so the state-machines diagram no longer draws it as final.
 
 ## 2. Lesson record
 
@@ -47,7 +49,7 @@ Stored in `lesson_records` (`status`, `pending_revision`, `approved_at`, `submis
 | Approved to Revising | `pending_revision` holds the proposed content (only allowed keys), `status = revising`. Approved columns untouched | `request_lesson_revision` | T7.39, T7.40, T7.41 |
 | Revising to Approved | Approve applies the content and clears `pending_revision`. Reject or withdraw clears it and keeps the old content. Turning a missed lesson into taught is blocked while a case exists | `review_lesson_record`, `withdraw_lesson_revision` | T7.42 to T7.48 |
 
-The "Approved" rule of the display table (section 6 of state-machines.md) is `approved_at is not null`. The head reads only those rows (T7.24, T7.37).
+The "Approved" rule of the display table (section 6 of state-machines.md) is `status = approved`. `approved_at` stays set while a revision waits, so the head policy does **not** use it: the head reads `status = approved` rows, and a `submitted` or `revising` row only while `private.can_review_now` holds. A lesson with a pending revision is therefore hidden from the head until the head's level (T7.24, T7.37, T7.41a).
 
 ## 3. Teaching document
 
@@ -76,10 +78,10 @@ Stored in `lesson_followups.state` plus `followup_events`. Overdue is never stor
 | Promised to Promised, reschedule | Limit from `school_settings.reschedule_limit`, above it `deputy_head` only. Every promise is kept in `followup_events` | `reschedule` | T8.7 to T8.9, T8.11 |
 | Promised to Overdue | Derived in the view `lesson_followup_status.is_overdue` (`promised_at < now()`), state stays `promised` | none | T8.6, T8.10 |
 | Promised to MakeupReported | Only the teacher concerned. The make-up must be a taught record of the same teacher dated on or after the missed one | `report_makeup` | T8.13, T8.16, T8.17 |
-| MakeupReported to Compensated | `chief_academic`, `deputy_head` or `assistant_academic`. Not the teacher, not the person who keyed the make-up record. The make-up record must be approved | `confirm` | T8.18 to T8.21 |
+| MakeupReported to Compensated | `chief_academic`, `deputy_head` or `assistant_academic`. Not the teacher, not the person who keyed the make-up record. The make-up record must be approved. `deputy_head` only when no chief is available (`chief_available` otherwise), `assistant_academic` only for `confirm` | `confirm` | T8.18 to T8.21, T20.10 to T20.12 |
 | Promised to Compensated without report | `chief_academic` or `deputy_head`, reason, only when the teacher membership is not active. Sets `confirmed_without_teacher_report` | `confirm_without_report` | T17.7 to T17.11 |
 | MakeupReported to Promised | `chief_academic`, reason | `reject_report` | T17.3, T17.5, T17.6 |
-| Recorded or ExplanationReceived to Waived | Two parties: `chief_academic` requests with a reason, `deputy_head` completes, or the reverse (BR-025) | `waive` | T8.26 to T8.29 |
+| Recorded, ExplanationReceived, Promised (including overdue) or MakeupReported to Waived | Two parties: `chief_academic` requests with a reason, `deputy_head` completes, or the reverse (BR-025). Neither may be the teacher concerned (`no_self_review`). The request stores `waiver_reason`, the completion sets the state. `compensated` stays for a real make-up | `waive` | T8.26 to T8.29, T20.3 to T20.9 |
 | Compensated or Waived to Closed | `head_teacher` with a comment of 10 characters or more. Closed is read only | `close` | T8.22 to T8.25 |
 
 The original lesson record is never updated by any of these (T8.21).
@@ -88,19 +90,21 @@ The original lesson record is never updated by any of these (T8.21).
 
 | Chain | Levels and roles | Defaults | Where stored |
 |-------|------------------|----------|--------------|
-| attendance | 1 `senior_discipline`, 2 `assistant_discipline`, 3 `deputy_head`, 4 `head_teacher` (override) | 3 h, 24 h, 48 h | `review_chains` |
-| lesson, document | 1 `chief_academic`, 2 `deputy_head`, 3 `head_teacher` (override) | 24 h, 48 h | `review_chains` |
-| staff_attendance | 1 `deputy_head`, 2 `head_teacher` | 24 h | `review_chains` |
+| attendance | 1 `senior_discipline`, 2 `assistant_discipline`, 3 `deputy_head`, 4 `head_teacher` (override) | 3, 8, 16 school hours (3 hours, 1 day, 2 days) | `review_chains` |
+| lesson, document | 1 `chief_academic`, 2 `deputy_head`, 3 `head_teacher` (override) | 8, 16 school hours (1 day, 2 days) | `review_chains` |
+| staff_attendance | 1 `deputy_head`, 2 `head_teacher` | 8 school hours (1 day) | `review_chains` |
+
+A school hour is a minute between `day_start` and `day_end` (default 07:30 to 15:30) on a school day of `working_days`. One school day is 8 school hours at the default opening hours. The deadline is `private.school_deadline(school, submitted_at, minutes)`.
 
 A level above 1 opens in exactly one of four ways (ADR-0003). The SQL names each one in `review_events.basis`.
 
 | Way | `basis` | How the SQL decides | Tests |
 |-----|---------|---------------------|-------|
 | Delegation | `delegation` (or the same level `normal` for a delegate) | Every holder of the previous level has a valid delegation for this record type | T6.6 to T6.8, T7.56, T7.57 |
-| Timeout | `timeout` | `now() >= submitted_at + sla`, SLA from `school_settings.sla_hours_override` or the chain default | T6.10 to T6.14 |
+| Timeout | `timeout` | `now() >= private.school_deadline(school, submitted_at, sla_hours * 60)`, SLA in school hours from `school_settings.sla_hours_override` or the chain default. The Friday case is T18.14 to T18.18. T6.10 to T6.14 force the levels with an override and a submission 10 days back, because the real clock of a test run is unpredictable | T6.10 to T6.14, T18.1 to T18.18 |
 | Exclusion | `exclusion` | All holders of the previous level are the author or the teacher concerned | T7.49 to T7.52 |
 | Vacancy | `vacant` | Nobody holds the previous level role today | T7.53, T7.55 |
-| Override | `override` | The last level of a chain flagged `is_override`. Comment required, flagged in audit | T6.13 to T6.17 |
+| Override | `override` | The last level of a chain flagged `is_override`. Comment required, flagged in audit. The head reads the item once eligible | T6.13 to T6.17 |
 
 Staff attendance is not an input anywhere in these functions (BR-028). No table they read is entered by the reviewer being replaced.
 
@@ -110,6 +114,7 @@ Staff attendance is not an input anywhere in these functions (BR-028). No table 
 |--------|--------|----------|
 | `memberships.status` | active, suspended, deactivated | `school_admin` update. Trigger closes assignments, sets `deactivated_at`, refuses to leave a school without a `school_admin` (T12.12, T15.13, T15.14) |
 | `schools.status` | pilot, active, suspended, archived | `platform_admin` update. Suspended and archived schools are invisible to their members (T12.21 to T12.23) |
-| `staff_attendance.status` | draft, submitted, returned, approved | `submit_staff_attendance`, `review_staff_attendance` (T10.*) |
+| `staff_attendance.status` | draft, submitted, returned, approved | `submit_staff_attendance` (discipline masters, and `deputy_head` for a discipline master), `review_staff_attendance` (T10.*) |
+| `support_grants.confirmed_at` | null until confirmed | `confirm_support_grant` by `head_teacher` or `deputy_head`, a different person from the issuer (T14.5 to T14.5f) |
 | `notification_outbox.status` | pending, sent, failed, skipped_quiet_hours, cancelled | Notification worker with the service role, no user access (T11.10) |
 | `students.status` | active, transferred, withdrawn, graduated, deceased | `school_admin` update |

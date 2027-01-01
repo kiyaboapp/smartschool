@@ -1,6 +1,6 @@
 # Retention and archive
 
-How the 44 tables age. The policy is [ADR-0011](../decisions/0011-retention-and-archive.md) and the privacy reasoning is in [privacy-and-data-protection.md](../03-architecture/privacy-and-data-protection.md) section 5. All periods are **provisional defaults** until a lawyer answers OQ-006. They are school and platform settings (`school_settings.live_window_years`, `audit_retention_years`), so the answer changes a value, not code.
+How the 45 tables age. The policy is [ADR-0011](../decisions/0011-retention-and-archive.md) and the privacy reasoning is in [privacy-and-data-protection.md](../03-architecture/privacy-and-data-protection.md) section 5. All periods are **provisional defaults** until a lawyer answers OQ-006. They are school and platform settings (`school_settings.live_window_years`, `audit_retention_years`), so the answer changes a value, not code.
 
 What exists in the draft SQL and what does not:
 
@@ -33,6 +33,7 @@ Live means full detail for the current and previous `live_window_years` academic
 | `attendance_sessions` | Live window | Kept. Holds state and dates, no names | At school exit |
 | `attendance_marks` | Live window | **Deleted** after the archive function proves that `attendance_summaries` reproduces the counts | Deleted |
 | `attendance_summaries` | Forever | Kept. Counts per stream, day, sex and status. With very small classes a row can point at one person, so the policy does not show it to subject teachers or the storekeeper | At school exit |
+| `absentee_followups` | Live window | Kept as contact kind, outcome and dates. `note` is cleared when the student is pseudonymised (test T16.9a). Rows follow the student: they are not shown once the student is pseudonymised and the marks behind them are archived | At school exit |
 | `staff_attendance` | Live window | Kept as counts by reason category. Rows of people who left are reduced to counts | At school exit |
 | `lesson_records`, `exercises` | Live window | Kept. **`note` cleared.** `pending_revision` and `revision_reason` cleared | At school exit |
 | `lesson_followups`, `followup_events` | Live window | Kept. `note`, `waiver_reason` and `head_comment` cleared, state and dates stay for counts | At school exit |
