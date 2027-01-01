@@ -6,7 +6,7 @@ Requirements: NFR-AVA-002 (recovery point 24 hours or less, recovery time 1 scho
 
 | Data | Copy 1 | Copy 2 (operator controlled) | Retention |
 |------|--------|------------------------------|-----------|
-| Database (all schools) | Provider daily backup on the Pro plan, **kept 7 days** ([pricing](https://supabase.com/pricing) and [backups page](https://supabase.com/docs/guides/platform/backups), retrieved 2027-01-01, High). The free plan has no automatic backups | Weekly logical dump (plain SQL or custom format) of the production database, encrypted, stored outside the provider in an operator-controlled location | Dumps kept **5 weeks** so that they age out within 35 days (FR-SCH-004). The product owner decides if longer retention is needed after the lawyer's view (OQ-006) |
+| Database (all schools) | Provider daily backup on the Pro plan, **kept 7 days** ([pricing](https://supabase.com/pricing) and [backups page](https://supabase.com/docs/guides/platform/backups), retrieved 2027-01-01, High). The free plan has no automatic backups | **Daily** logical dump (custom format) of the database from Stage 0 on (NFR-AVA-007), encrypted, stored outside the provider in a private R2 bucket | Dumps kept **35 days** so that they age out within the 35 days of FR-SCH-004 (daily dumps of the last 7 days, then one per week is a saving to decide in Stage 1 if R2 space is short) (FR-SCH-004). The product owner decides if longer retention is needed after the lawyer's view (OQ-006) |
 | Stored files (plans, schemes, exports) | **Not included** in the provider's database backup | **Daily** incremental copy of the buckets to the operator-controlled location, encrypted (only new and changed objects move, so the daily cost is small). A weekly full listing check compares object counts and hashes | Copies of the last 35 days (deleted or overwritten objects stay recoverable for that time). Same ageing rule as dumps |
 | Identity data (users, password hashes) | In the database backup (the `auth` schema). Confirm at the first drill that a restore brings the users back | In the logical dump if the dump role can read it. Confirm | Same |
 | Configuration and secrets | Repository (configuration) and the password manager (secrets) | Offline copy of the break-glass secrets with the product owner | Current |
@@ -37,7 +37,7 @@ Point-in-time recovery is an add-on (USD 100 per month per 7 days, see [cost-mod
 | Job | When | Who or what | Alert if |
 |-----|------|-------------|----------|
 | Provider daily backup | Daily (provider) | Provider | Backup list shows no backup for 36 hours |
-| Logical dump | Weekly, Saturday night | Scheduled job in CI or on a small server | The job fails or the file is smaller than 50 percent of the last one |
+| Logical dump | **Daily** from Stage 0 (NFR-AVA-007), after the provider backup window | Scheduled job in CI or on a small server | No successful dump for 30 hours, or the file is smaller than 50 percent of the last one |
 | Bucket copy | **Daily**, after the provider backup window | Scheduled job (incremental) | Job fails, or the count of objects differs from the bucket by more than 1 percent, or no successful copy for 30 hours |
 | On-demand dump | Within 4 hours of the alert "no provider backup for 36 hours" | Lead developer | Dump not started within 4 hours |
 | Retention sweep of copies | Weekly | Same job | Any dump or file copy older than 35 days remains |
@@ -48,7 +48,7 @@ Point-in-time recovery is an add-on (USD 100 per month per 7 days, see [cost-mod
 
 Goal: prove the restore works, measure the time, and learn what is missing. Result is written in the drill report (section 6).
 
-1. **Choose the scenario** for the term. Rotate: (a) the latest weekly dump into a fresh project, (b) the provider daily backup into a fresh project (if the feature allows), (c) loss of the files bucket, (d) deletion of one school's data by mistake.
+1. **Choose the scenario** for the term. Rotate: (a) the latest daily dump into a fresh project, (b) the provider daily backup into a fresh project (if the feature allows), (c) loss of the files bucket, (d) deletion of one school's data by mistake.
 2. **Prepare a target**: a new project on the same plan and region as production, or a local PostgreSQL with the identity and storage stubs for a dump drill. **Never restore over production in a drill.**
 3. **Start the clock.**
 4. **Restore the database** from the chosen copy.

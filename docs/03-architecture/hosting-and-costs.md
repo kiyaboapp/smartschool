@@ -45,8 +45,11 @@ Each row: limit, source, retrieved date, confidence. Confidence is for what the 
 | Workers Free requests | 100,000 per day, 10 ms CPU per request, 50 subrequests, 5 Cron Triggers per account | [Workers limits](https://developers.cloudflare.com/workers/platform/limits/) | 2027-01-01 | High |
 | R2 free tier | 10 GB-month storage, 1 million Class A and 10 million Class B operations per month, **no egress fee** | [R2 pricing](https://developers.cloudflare.com/r2/pricing/) | 2027-01-01 | High |
 | R2 Standard price beyond free | USD 0.0185 per GB-month for subscriptions started on or after 2027-01-01 (page text) | same | 2027-01-01 | High |
+| Free plan and commercial use | The Self-Serve Subscription Agreement s.2.6 says Free Services are free until Cloudflare ends them "in our sole discretion" and Cloudflare has "no liability for any harm or damage" arising from them. The text read contains **no clause that limits the free plan to personal or non-commercial use**. The Developer Platform terms (Pages, Workers, R2) add that Cloudflare may temporarily limit requests or storage under load, may remove content it judges illegal or harmful (including content that "discloses sensitive personal information"), and may change `pages.dev` names with one week of notice. | [Self-Serve Subscription Agreement](https://www.cloudflare.com/terms/), [Developer Platform service-specific terms](https://www.cloudflare.com/service-specific-terms-developer-platform/) | 2027-01-01 | Medium for "no commercial-use bar in the clauses read". Low for "commercial use is allowed": the page was fetched in parts by search phrase (the words "commercial" and "Free" only), the acceptable use policy and the Pages documentation were not read in full, and a free plan with no stated service level is a poor base for a product that charges schools. A custom domain is used for production, so the `pages.dev` change clause does not apply to it |
 
-R2 is inside the free tier for dumps of the size in [scalability-and-cost.md](scalability-and-cost.md): row data about 100 MB per school per year, so tens of schools and 5 weekly copies stay well under 10 GB. Files (about 3.2 GB per school per year) do not fit the free tier for many schools. Check before Stage 1.
+What this means: nothing read forbids a commercial product on the free Pages plan, but Cloudflare can stop or limit a Free Service at will and states no service level for Free Services. That is acceptable for public static files that can be redeployed elsewhere in an hour (the front end holds no student data), and it is another reason why **no database and no student data sits on a free plan** (NFR-PRI-009). Before the first invoice to a school: read the acceptable use policy, and decide whether to pay for a Workers Paid or Pages plan for a support channel (price not verified).
+
+R2 free storage is 10 GB-month. Daily dumps kept 35 days (NFR-AVA-007) need 35 times the size D of one compressed dump, so they fit only while D is under 10 / 35 = about 0.28 GB. Row data is about 100 MB per school per year ([scalability-and-cost.md](scalability-and-cost.md)), so that holds for a few schools in the first years and must be re-checked at Stage 1. Beyond it R2 is cheap: at D = 1 GB, 35 GB stored less 10 GB free is 25 GB x USD 0.0185 = about USD 0.46 per month (arithmetic on the price row above). Files (about 3.2 GB per school per year) do not fit the free tier for many schools. Check before Stage 1.
 
 ### 3.2 Supabase
 
@@ -78,7 +81,7 @@ Reading: a product that charges schools is commercial use, so Hobby is **not all
 
 | Item | Status |
 |------|--------|
-| Cloudflare Pages and Workers terms on commercial use of the free plan | Not read. Verify before relying on the free plan for a paying school |
+| Cloudflare acceptable use policy and Pages documentation on commercial use | Partly read (section 3.1, Medium and Low confidence). Read in full before the first invoice to a school |
 | Supabase and Cloudflare data processing terms and sub-processor lists | Not read. Needed for ADR-0006 gate |
 | Latency from Tanzanian networks to any Supabase region | Not measured (OQ-010) |
 
@@ -101,7 +104,7 @@ Reading: a product that charges schools is commercial use, so Hobby is **not all
 |------|---------|
 | Tool | `pg_dump` in custom format, run by a scheduled job (CI scheduler or a small machine) |
 | Target | A private Cloudflare R2 bucket. Encrypt the file before upload. Key stored separately |
-| Schedule | Daily in Stage 0 and Stage 1, weekly copies kept 5 weeks (FR-SCH-004 ageing rule) |
+| Schedule | Daily in Stage 0 and Stage 1, every dump kept 35 days (FR-SCH-004 ageing rule, NFR-AVA-007) |
 | Proof | A restore into a scratch database each term, result written (backup-and-restore.md section 4) |
 | Limits to verify | R2 free tier 10 GB and operation counts above. Free tier rules for the scheduler used. Whether the dump role can read the `auth` schema on the hosted service |
 
@@ -121,7 +124,7 @@ Full procedure and alerts: [backup-and-restore.md](../08-operations/backup-and-r
 | Criterion | Cloudflare Pages (free) | Vercel Hobby | Own server |
 |-----------|-------------------------|--------------|------------|
 | Cost to start | USD 0 | USD 0 | Hardware or rental plus staff time (not priced) |
-| Allowed for a paid product | Commercial terms **not verified**, check before first invoice | **No**, personal or non-commercial only | Yes |
+| Allowed for a paid product | No commercial-use bar found in the agreement clauses read (Medium), no service level stated, can be stopped at will. Read the acceptable use policy before the first invoice | **No**, personal or non-commercial only | Yes |
 | Risk with personal data | Static files only, none | AI-training clause on Hobby content | Fully ours, so security is ours |
 | Limits | 500 builds per month, 20,000 files | 100 deployments per day, sole-discretion removal | Our capacity |
 | Effort | Low | Low | High (patching, backups, uptime) |
