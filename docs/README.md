@@ -21,7 +21,7 @@ Path names are relative to `docs/`.
 | [01-vision-and-scope/personas.md](01-vision-and-scope/personas.md) | Done | Who uses it, by role. |
 | [01-vision-and-scope/tanzania-context.md](01-vision-and-scope/tanzania-context.md) | Done | Education structure, devices, SMS and mobile money, PDPA 2022, hosting. Sources and confidence levels. |
 | [01-vision-and-scope/assumptions.md](01-vision-and-scope/assumptions.md) | Done | AS-01 to AS-16. |
-| [01-vision-and-scope/open-questions.md](01-vision-and-scope/open-questions.md) | Done | OQ-001 to OQ-029 with recommended defaults. |
+| [01-vision-and-scope/open-questions.md](01-vision-and-scope/open-questions.md) | Done | OQ-001 to OQ-033 with recommended defaults. |
 | [01-vision-and-scope/glossary.md](01-vision-and-scope/glossary.md) | Done | English, Swahili, definition. |
 
 ## 02 Requirements
@@ -83,16 +83,28 @@ The first plan named `data-model.md`, `retention-and-privacy.md` and `migrations
 
 | File | Status | Purpose |
 |------|--------|---------|
-| `05-ux/README.md` | Planned | UX principles and index. |
-| `05-ux/information-architecture.md` | Planned | Navigation and screen map per role. |
-| `05-ux/user-flows.md` | Planned | Flow diagrams for the main journeys. |
-| `05-ux/wireframes-auth-and-admin.md` | Planned | Sign-in, reset, school setup, staff, roles, structure, timetable. |
-| `05-ux/wireframes-attendance.md` | Planned | Class teacher form, review queue, discipline views. |
-| `05-ux/wireframes-lessons.md` | Planned | Today's lessons, lesson form, documents, review. |
-| `05-ux/wireframes-followup.md` | Planned | Missed-lesson cases, promise, compensation, Head comment. |
-| `05-ux/wireframes-dashboards-and-reports.md` | Planned | Role dashboards, evening report, report picker. |
-| `05-ux/copy-en-sw.md` | Planned | Labels and messages, English and Swahili. |
-| `05-ux/accessibility-and-low-bandwidth.md` | Planned | Touch, contrast, data use, low-end devices. |
+| [05-ux/README.md](05-ux/README.md) | Done | UX principles, file list, counts, decisions made in the mockups, gaps found. |
+| [05-ux/information-architecture.md](05-ux/information-architecture.md) | Done | Five areas, navigation rules, navigation per role, coverage of the source screen list. |
+| [05-ux/user-flows.md](05-ux/user-flows.md) | Done | Twelve flows as Mermaid diagrams: sign-in, attendance, lessons, follow-up, evening report, offline conflict, onboarding, import, rollover, reports, documents, delegation. |
+| [05-ux/design-tokens-and-components.md](05-ux/design-tokens-and-components.md) | Done | Colour tokens with computed contrast ratios, status vocabulary, type scale, spacing, 48 dp targets, components. |
+| [05-ux/accessibility-and-low-end-devices.md](05-ux/accessibility-and-low-end-devices.md) | Done | WCAG 2.2 AA mapping, 2 GB RAM and 400 kbit/s budgets, data saver, sunlight and print. |
+| [05-ux/i18n-and-copy.md](05-ux/i18n-and-copy.md) | Done | Copy rules, formats, Kiswahili terms, role and reason labels, English and Kiswahili key table. |
+| [05-ux/screen-role-matrix.md](05-ux/screen-role-matrix.md) | Done | 97 screens against the 12 roles, generated from the wireframes. |
+| [05-ux/screens/README.md](05-ux/screens/README.md) | Done | How to read a screen, Kiswahili variants, index of 97 screens. |
+| [05-ux/screens/auth.md](05-ux/screens/auth.md) | Done | Sign in (EN, SW), reset, first sign-in, two-factor, school switch. |
+| [05-ux/screens/dashboards.md](05-ux/screens/dashboards.md) | Done | Twelve role dashboards. |
+| [05-ux/screens/admin.md](05-ux/screens/admin.md) | Done | Staff, roles, delegation, year and terms, streams, subjects, topics, timetable, cover, duty, holidays, student roll, student import, rollover. |
+| [05-ux/screens/platform.md](05-ux/screens/platform.md) | Done | Platform schools list, create school, school status. |
+| [05-ux/screens/attendance.md](05-ux/screens/attendance.md) | Done | Class attendance form (EN, SW), status and correction, submission status, absent students, staff attendance, history. |
+| [05-ux/screens/lessons.md](05-ux/screens/lessons.md) | Done | Today's lessons, lesson form, weekly status, documents, compliance, My information. |
+| [05-ux/screens/review-and-followup.md](05-ux/screens/review-and-followup.md) | Done | Approval queue (EN, SW), review and return, missed-lesson list and case (EN, SW), make-up report, confirm or waive, Head comment. |
+| [05-ux/screens/communications.md](05-ux/screens/communications.md) | Done | Announcements, conduct report (EN, SW), notification list. |
+| [05-ux/screens/reports.md](05-ux/screens/reports.md) | Done | Report picker (EN, SW), preview, PDF, merge, and the 12 report layouts including topic coverage. |
+| [05-ux/screens/textbooks.md](05-ux/screens/textbooks.md) | Done | Textbook stock, add stock, ratio and shortfall. |
+| [05-ux/screens/system-states.md](05-ux/screens/system-states.md) | Done | Offline banner and queue, conflicts, empty, loading, error, permission denied, session, stale data. |
+| [05-ux/screens/audit-and-settings.md](05-ux/screens/audit-and-settings.md) | Done | Audit log viewer, profile and language, security, notification preferences, school profile and settings, privacy, export, support access. |
+
+The first plan named `wireframes-auth-and-admin.md`, `wireframes-attendance.md`, `wireframes-lessons.md`, `wireframes-followup.md`, `wireframes-dashboards-and-reports.md`, `copy-en-sw.md` and `accessibility-and-low-bandwidth.md`. Their content is in the `screens/` folder, [i18n-and-copy.md](05-ux/i18n-and-copy.md) and [accessibility-and-low-end-devices.md](05-ux/accessibility-and-low-end-devices.md).
 
 ## 06 Delivery
 
@@ -158,7 +170,7 @@ The first plan named `data-model.md`, `retention-and-privacy.md` and `migrations
 
 ## Counts
 
-61 of 91 files are done. Update this table when a planned file is created.
+81 of 101 files are done. Update this table when a planned file is created.
 
 ## ID schemes
 
