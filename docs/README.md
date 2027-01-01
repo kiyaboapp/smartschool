@@ -52,6 +52,7 @@ Path names are relative to `docs/`.
 | [03-architecture/security-and-threat-model.md](03-architecture/security-and-threat-model.md) | Done | Assets, trust boundaries, STRIDE table, gaps. |
 | [03-architecture/privacy-and-data-protection.md](03-architecture/privacy-and-data-protection.md) | Done | Data inventory, children's data, retention, processors, breach flow. |
 | [03-architecture/scalability-and-cost.md](03-architecture/scalability-and-cost.md) | Done | Volumes, indexing, scaling steps, verified price inputs. |
+| [03-architecture/hosting-and-costs.md](03-architecture/hosting-and-costs.md) | Done | Staged hosting, free-tier limits with sources, risks, exit steps. |
 
 The first plan named `system-context.md`, `tech-stack.md`, `components.md`, `auth-and-tenancy.md`, `offline-sync.md`, `reporting-and-pdf.md` and `deployment.md`. Their content is now in the files above, in [ADR-0005](decisions/0005-tech-stack.md) (stack) and in the delivery section (environments, later pass).
 
@@ -142,6 +143,7 @@ The first plan named `acceptance-test-catalogue.md` and `data-protection-checkli
 | [08-operations/runbook.md](08-operations/runbook.md) | Done | Top 10 support problems, routine tasks. |
 | [08-operations/backup-and-restore.md](08-operations/backup-and-restore.md) | Done | What is backed up, retention of copies, restore drill each term, real restore, report template. |
 | [08-operations/monitoring-and-incidents.md](08-operations/monitoring-and-incidents.md) | Done | Signals, severity, incident steps, breach notification (deadline to verify), rehearsal. |
+| [08-operations/breach-notification-policy.md](08-operations/breach-notification-policy.md) | Done | Internal 72 hour breach policy, roles, templates, evidence log. |
 | [08-operations/data-subject-requests.md](08-operations/data-subject-requests.md) | Done | Procedure for access, correction, deletion, restriction. Deadlines to verify. |
 | [08-operations/cost-model.md](08-operations/cost-model.md) | Done | Monthly cost per school in TZS and USD, verified and estimated inputs, SMS gateways, break-even. |
 | [08-operations/school-lifecycle.md](08-operations/school-lifecycle.md) | Done | Status, onboarding, term start, year end and promotion, leavers, suspension, offboarding and export. |
@@ -182,6 +184,10 @@ The first plan named `monitoring-and-alerting.md`, `incident-response.md`, `supp
 | [decisions/0015-soft-delete-and-audit.md](decisions/0015-soft-delete-and-audit.md) | Done | Versions, soft delete, append-only audit log. |
 | [decisions/0016-review-authority-and-matrix-rules.md](decisions/0016-review-authority-and-matrix-rules.md) | Done | Matrix follows the approval chains, exceptions listed, 7 day support grant. |
 | [decisions/0017-smartschool-never-holds-money.md](decisions/0017-smartschool-never-holds-money.md) | Done | Fee ledger only, licensed partner for any collection. |
+| [decisions/0018-student-as-central-entity.md](decisions/0018-student-as-central-entity.md) | Done | Student as central entity, derived data, amends ADR-0010. |
+| [decisions/0019-staged-hosting.md](decisions/0019-staged-hosting.md) | Done | Cloudflare Pages, Supabase stages 0 to 2, Vercel Hobby limits. |
+| [decisions/0020-breach-notification-policy.md](decisions/0020-breach-notification-policy.md) | Done | Internal 72 hour breach standard. |
+| [decisions/0021-operator-and-processor-roles.md](decisions/0021-operator-and-processor-roles.md) | Done | SmartSchool operator, school controller (to confirm). |
 
 ## Counts
 

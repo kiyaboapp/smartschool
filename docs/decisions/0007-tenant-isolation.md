@@ -48,3 +48,7 @@ Tenant isolation is the highest-impact requirement: one leak exposes children's 
 | **Roles in JWT claims** | Stale until expiry. See authorization file |
 | **Multi-country now** | Different laws, calendars, curricula and data residency rules. No user and no lawyer review. Rejected by OQ-003 |
 | **Hard-code Tanzania without a country column** | Saves one column but makes later expansion a redesign of the tenant table |
+
+## Notes
+
+- 2027-01-01: the owner confirmed **Tanzania only** ("TANZANIA ONLY"). OQ-003 is Decided. Point 8 stands. The student and operator consequences are in [ADR-0018](0018-student-as-central-entity.md) and [ADR-0021](0021-operator-and-processor-roles.md).

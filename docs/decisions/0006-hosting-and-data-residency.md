@@ -1,6 +1,6 @@
 # ADR-0006: Hosting location and data residency
 
-- **Status:** Proposed. Becomes Accepted when the lawyer's note on cross-border transfer is on file (OQ-002). No real student data is loaded before that.
+- **Status:** Proposed (order of stages set by [ADR-0019](0019-staged-hosting.md)). Becomes Accepted when the lawyer's note on cross-border transfer is on file (OQ-002). No real student data is loaded before that.
 - **Date:** 2027-01-01
 - **Deciders:** Product owner and lawyer (pending), planning agent
 - **Related:** OQ-002, OQ-004, NFR-PRI-001, NFR-PRI-003, NFR-PRI-004, [tanzania-context.md section 6](../01-vision-and-scope/tanzania-context.md), [privacy-and-data-protection.md](../03-architecture/privacy-and-data-protection.md), [ADR-0005](0005-tech-stack.md)

@@ -1,9 +1,11 @@
 # ADR-0010: Student and enrolment model, derived attendance totals
 
-- **Status:** Accepted
+- **Status:** Amended by [ADR-0018](0018-student-as-central-entity.md)
 - **Date:** 2027-01-01
 - **Deciders:** Product owner, planning agent
 - **Related:** FR-STU-001 to FR-STU-005, FR-ORG-001, FR-ORG-002, FR-ATT-001, FR-ATT-002, FR-ATT-013, BR-006, BR-009, BR-010, BR-016, BR-017, OQ-005, OQ-007, AT-003, [ADR-0007](0007-tenant-isolation.md), [ADR-0011](0011-retention-and-archive.md)
+
+> **Amended on 2027-01-01 by [ADR-0018](0018-student-as-central-entity.md).** The student is now the central entity with guardians, recorded status events and derived measures. Points 1 to 9 below still hold. Where ADR-0018 adds (guardian contact, transfers and promotions as events, derived measures, roll import as core), ADR-0018 wins.
 
 ## Context
 
