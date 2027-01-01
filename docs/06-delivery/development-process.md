@@ -61,7 +61,7 @@ A story is done when **all** of these are true.
 | 6 | Accessibility check for the screen (44 px targets, contrast 4.5 to 1, keyboard and screen reader basics, see [accessibility-and-low-end-devices.md](../05-ux/accessibility-and-low-end-devices.md)) | Checklist |
 | 7 | Bundle budget holds: initial JavaScript at most 200 KB compressed, sign-in route at most 250 KB in total (NFR-PER-002) | CI size report |
 | 8 | No personal data in logs, URLs, notifications, monitoring payloads (NFR-PRI-006, [audit-and-logging.md](../03-architecture/audit-and-logging.md) section 4) | Marker test |
-| 9 | New field has a purpose and a class in the [data dictionary](../04-data/data-dictionary.md). New table has a retention rule | PR checklist |
+| 9 | New field has a purpose and a class in the [data dictionary](../04-data/data-dictionary.md). New table has a retention rule. A field about a student or a guardian also appears in the role and field table of [roles-and-permissions.md](../02-requirements/roles-and-permissions.md) section 7 | PR checklist |
 | 10 | Audit event exists for every approval, return, override, role change and export in the story (FR-AUD-001) | Suite |
 | 11 | Documentation updated: requirement status, open question closed or new one added, ADR if the decision is architectural | PR diff |
 | 12 | Works on the low-end test device over the throttled profile (400 kbit/s, 400 ms) for any screen on the critical path | Performance check, see [performance-test-plan.md](../07-quality/performance-test-plan.md) |
@@ -77,7 +77,8 @@ A release is done when, in addition, the [security review checklist](../07-quali
 | A decision that changes architecture gets an ADR before merge ([decisions](../decisions/README.md)) | The source lost its reasons |
 | The draft schema and RLS tests in `docs/04-data` become the seed of the first migrations. After the first migration exists, **the migrations are the source of truth**, and the draft is marked historic in its header | One canonical schema (NFR-MNT-002) |
 | Every new open question goes into [open-questions.md](../01-vision-and-scope/open-questions.md) with a default | No silent assumptions |
-| Estimates are re-issued after slice S1 ([estimates.md](estimates.md) section 9) | The plan must learn |
+| Estimates are re-issued after slice S1 ([estimates.md](estimates.md) section 9) and whenever a release changes scope, with the before and after numbers side by side (as in section 3.3 there) | The plan must learn, and a scope change must show its cost |
+| Development, staging and the Stage 0 production project hold synthetic data only. Real names and guardian contact need the Stage 0 to Stage 1 gate ([pilot-plan.md](pilot-plan.md) section 2.1) | NFR-PRI-009, BR-049 |
 
 ## 7. Working agreements with the pilot school
 

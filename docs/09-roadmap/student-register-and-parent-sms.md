@@ -1,73 +1,76 @@
-# Student register extensions and parent SMS (R3 candidate 2)
+# Parent SMS and parent portal (R3 candidate 2). The student register itself is core
 
-**Requirements today:** the roll, enrolment and history exist in R1 and R2 (FR-STU-001 to FR-STU-005, ADR-0010). **Not covered today:** guardian contact data. NFR-PRI-002 forbids "guardian contact" in R1 and R2, and OQ-015 defers parent SMS to R3 after legal review. Goals file: [goals-and-non-goals.md](../01-vision-and-scope/goals-and-non-goals.md) lists the parent portal and parent SMS as R3 candidates.
+**Status after the owner decision of 2027-01-01.** The student register is **no longer a roadmap item**. It is part of the core release R1 ([ADR-0018](../decisions/0018-student-as-central-entity.md)): student roll with name parts, status events (admission, transfer, promotion, repeat, graduation, discontinuation, readmission), guardians with one phone number and a paper consent reference, derived per-student measures, import from a file, and eleven screens S-STU-01 to S-STU-11 ([students.md](../05-ux/screens/students.md)). Requirements FR-STU-001 to FR-STU-014 and BR-040 to BR-049 are in [functional.md](../02-requirements/functional.md) and [business-rules.md](../02-requirements/business-rules.md). The extra work is in [estimates.md](../06-delivery/estimates.md) section 3.3: 52 expected days more in R1 (WP-07, WP-30 to WP-35 and small growth in five other packages).
 
-Source: the SRS v7.0 addendum mentioned parent SMS and a richer student register. It gave no consent design, no cost and no opt-out.
+**What stays on the roadmap in this file:** using the stored guardian numbers to **send SMS** to guardians, and a **parent portal**. Both need the lawyer's view on OQ-015 and OQ-013, a gateway quote and a verified number. File name kept so that links stay valid.
 
-## 1. What this candidate contains
+Goals file: [goals-and-non-goals.md](../01-vision-and-scope/goals-and-non-goals.md) lists the parent portal and parent SMS as R3 candidates. Source: the SRS v7.0 addendum mentioned parent SMS and a richer student register. It gave no consent design, no cost and no opt-out.
 
-| Part | Content | Personal data added |
-|------|---------|---------------------|
-| A. Register extensions | Admission record fields the school already keeps on paper: guardian name and relationship, alternate contact, year of admission, previous school, transfer in and out notes | Yes (guardian identity) |
-| B. Guardian contact and consent | A guardian phone number per student, the consent or notice basis, opt-out | Yes (phone numbers of adults linked to children) |
-| C. Parent SMS | Short messages to a guardian: absence of the student today, a school notice (closing date, meeting) | Yes (sends data about a child to a phone) |
+## 1. What this candidate contains now
 
-Part A is a small extension. Parts B and C are the risky ones. They can be shipped separately, in the order A, then B with C.
+| Part | Content | Where it stands |
+|------|---------|-----------------|
+| A. Register extensions | Admission record fields the school keeps on paper: guardian name and relationship, year of admission, transfer in and out notes | **Done in R1** (ADR-0018). Not part of this candidate any more. Previous school and an alternate contact are **not** stored (minimisation, NFR-PRI-002). The other school is recorded by name only in a transfer event |
+| B. Guardian contact and consent | A guardian phone number per student, the consent or notice basis, opt-out | **Partly in R1.** R1 stores the guardian name, one phone number in E.164 format, the relationship, the primary flag, and the reference and date of the paper form (FR-STU-006, FR-STU-007). R3 adds: a verification step for the number, a consent record per purpose (SMS is a purpose of its own), and opt-out |
+| C. Parent SMS | Short messages to a guardian: absence of the student today, a school notice (closing date, meeting) | **R3.** Adds a message about a child to a phone. Off by default |
+| D. Parent portal | A read-only view for a guardian | Later idea, follows C ([README](README.md) section 4) |
+
+The R1 paper consent form is **not** consent to SMS unless the lawyer says so. The R1 form covers storing the contact for follow-up by the school (FR-ATT-007). Lawful basis for SMS is a lawyer decision (OQ-015).
 
 ## 2. Dependencies
 
 | Needs | Status |
 |-------|--------|
-| Students and enrolment | Exists in the draft schema (`students`, `enrolments`) |
+| Students, enrolment, guardians and guardian links | **Exists in R1** (`students`, `enrolments`, `guardians`, `student_guardians`, [schema.draft.sql](../04-data/schema.draft.sql) section 6) |
 | Approved attendance as the only trigger for absence SMS | Exists (approval state, [state-machines.md](../02-requirements/state-machines.md)). Decision below |
 | SMS gateway, sender ID, cost cap, delivery status | R2 (FR-NTF-003, WP-24). The outbox table exists (`notification_outbox`). Open: OQ-013 |
 | Lawyer opinion on lawful basis, consent from parents for children's data, SMS content rules | **Not yet.** OQ-015 (owner: lawyer). Also [legal-checklist.md](../06-delivery/legal-checklist.md) L-20 for TCRA |
-| Update of NFR-PRI-002 and the data inventory ([privacy-and-data-protection.md](../03-architecture/privacy-and-data-protection.md)) | Needed when this item starts |
-| DPIA update ([data-protection-checklist-and-dpia.md](../07-quality/data-protection-checklist-and-dpia.md)) | Needed. Guardian phones are a new risk to individuals |
+| Read access for the sender | R1 lets only `school_admin`, `head_teacher`, `deputy_head`, the discipline masters and the class teacher of the stream read a guardian phone. The SMS job runs as a server function, not as a person, and never exports a number (FR-STU-007, FR-PRV-004) |
+| Update of NFR-PRI-002 and the data inventory ([privacy-and-data-protection.md](../03-architecture/privacy-and-data-protection.md)) | Needed when this item starts: SMS is a new purpose for the phone |
+| DPIA update ([data-protection-checklist-and-dpia.md](../07-quality/data-protection-checklist-and-dpia.md)) | Needed. Sending to a phone is a new risk to individuals. The R1 DPIA covers storing the contact only |
+| Stage 1 of the hosting plan | Real guardian numbers only exist from Stage 1 ([ADR-0019](../decisions/0019-staged-hosting.md), NFR-PRI-009) |
 
 ## 3. Design sketch
 
 ### 3.1 Data
 
+The R1 tables are shown as they exist. The R3 additions are marked.
+
 ```mermaid
 erDiagram
   students ||--o{ student_guardians : has
   guardians ||--o{ student_guardians : "is linked to"
-  guardians ||--o{ guardian_contacts : "has"
-  guardians ||--o{ guardian_consents : "gives"
-  guardian_contacts ||--o{ notification_outbox : "receives"
+  guardians ||--o{ guardian_consents : "R3: gives"
+  guardians ||--o{ notification_outbox : "R3: receives"
   schools ||--o{ guardians : owns
 
   guardians {
     uuid id PK
     uuid school_id FK
     text full_name
-    text relationship
-    timestamptz removed_at
+    text phone_e164
+    timestamptz phone_verified_at "R3"
+    timestamptz sms_opted_out_at "R3"
   }
   student_guardians {
     uuid school_id FK
     uuid student_id FK
     uuid guardian_id FK
+    text relationship
     boolean is_primary
-  }
-  guardian_contacts {
-    uuid id PK
-    uuid school_id FK
-    uuid guardian_id FK
-    text phone_e164
-    timestamptz verified_at
-    timestamptz opted_out_at
+    text consent_ref
+    date consent_on
+    date ended_on
   }
   guardian_consents {
     uuid id PK
     uuid school_id FK
     uuid guardian_id FK
-    text purpose
-    text basis
-    text evidence
-    timestamptz recorded_at
-    uuid recorded_by FK
+    text purpose "R3"
+    text basis "R3"
+    text evidence "R3"
+    timestamptz recorded_at "R3"
+    uuid recorded_by FK "R3"
   }
   notification_outbox {
     uuid id PK
@@ -80,11 +83,11 @@ erDiagram
 Rules for the sketch:
 
 1. Guardians are school-scoped rows, not user accounts. A guardian has no login in R3 (a parent portal is a later idea, [README](README.md) section 4).
-2. One guardian may be linked to several students (siblings), so consent is given once per guardian and purpose.
-3. `phone_e164` is stored in the international format (+255 and nine digits). The Tanzanian numbering format is **General knowledge, not verified in this pass**. Validate it against the TCRA numbering plan before building the check.
-4. Phone numbers are personal data of adults and are linked to a child. They are read only by a narrow role set (proposal: `school_admin` maintains, `class_teacher` reads for their stream, `senior_discipline` and `assistant_discipline` read for follow-up). They are excluded from exports unless needed and from logs (NFR-PRI-006).
-5. Retention follows the student's record ([retention-and-archive.md](../04-data/retention-and-archive.md)). When a student leaves, links are ended and contacts are deleted after the retention period, or at once on request (FR-PRV-003).
-6. The consent row records purpose, basis, evidence (for example "signed admission form 2028-01-15") and who recorded it. The basis is a **lawyer decision**. Possible bases are consent of the parent, or the school's own legitimate function as controller. The doc does not choose.
+2. One guardian may be linked to several students of the same school (siblings), so consent is given once per guardian and purpose. A guardian is never matched across schools (ADR-0010 point 7).
+3. `phone_e164` is stored in the international format (+255 and nine digits). The Tanzanian numbering format is **General knowledge, not verified in this pass**. Validate it against the TCRA numbering plan before building the SMS check. R1 enforces only the general E.164 shape (BR-037).
+4. Phone numbers are personal data of adults and are linked to a child. **R1 already restricts reads** to the roles of FR-STU-007 and excludes numbers from every export and from logs (NFR-PRI-006, AT-141). R3 does not widen that list.
+5. Retention follows the student's record ([retention-and-archive.md](../04-data/retention-and-archive.md)). Pseudonymisation of a student removes the guardian link and any guardian with no other child (NFR-PRI-010, T21.85). Deletion on request follows FR-PRV-003.
+6. The R3 consent row records purpose, basis, evidence (for example "signed admission form 2028-01-15") and who recorded it. The basis is a **lawyer decision**. Possible bases are consent of the parent, or the school's own legitimate function as controller. The doc does not choose.
 
 ### 3.2 Messages
 
@@ -158,7 +161,7 @@ Compare with the per-school cap of 500 in the cost model. **Parent SMS needs its
 | Item | Detail |
 |------|--------|
 | Lawful basis, consent wording, content limits, TCRA sender registration | **Verify with a lawyer** (OQ-015, OQ-013). No source read in this pass. Confidence: none, do not treat any of it as a fact |
-| Who records consent (school at admission) and whether a paper form is enough | OQ-040 |
-| Estimate (judgment, not measured) | Part A: 3 to 5 days. Part B: 5 to 8 days. Part C: 6 to 10 days plus the R2 gateway work (WP-24, expected 8 days). Total for A, B and C about 14 to 23 days, expected 18 |
-| Gate to start | Gate 2 passed, lawyer's written view on OQ-015, a gateway quote, DPIA updated, three schools asking |
-| Acceptance tests to add | Tenant isolation on guardian tables, no SMS from unapproved attendance, no message after opt-out, cap stops sending, log holds no phone numbers |
+| Who records consent (school at admission) and whether a paper form is enough | OQ-040, decided as the default of the school collecting it on paper at admission, the lawyer confirms the basis (L-10) |
+| Estimate (judgment, not measured) | Part A is done in R1 and costs nothing here. Part B rest (verification, consent per purpose, opt-out): 4 to 6 days (was 5 to 8 for the whole of B). Part C: 6 to 10 days plus the R2 gateway work (WP-24, expected 8 days). Total for B rest and C about 10 to 16 days, expected 13, plus WP-24. Not part of the R1 estimate |
+| Gate to start | Gate 2 passed, lawyer's written view on OQ-015, a gateway quote, DPIA updated, three schools asking, Stage 1 hosting in force |
+| Acceptance tests to add | No SMS from unapproved attendance, no message after opt-out, cap stops sending, log holds no phone numbers, no message to an unverified number. Tenant isolation on guardian tables already exists (AT-124, AT-146) |
