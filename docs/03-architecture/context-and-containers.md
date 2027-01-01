@@ -136,7 +136,7 @@ flowchart LR
 
 - Three environments: local, staging (synthetic data only, any region), production (real data, region approved under [ADR-0006](../decisions/0006-hosting-and-data-residency.md)).
 - One production project serves all schools. A dedicated project per school stays possible because the schema is the same ([ADR-0007](../decisions/0007-tenant-isolation.md)).
-- Schema changes are ordered migrations applied by CI. Nobody edits production tables in the dashboard. Rollback and backups: `docs/08-operations` and `docs/06-delivery` (later passes).
+- Schema changes are ordered migrations applied by CI. Nobody edits production tables in the dashboard. Rollback and backups: [08-operations](../08-operations/README.md) and [06-delivery](../06-delivery/README.md).
 
 ## 5. Example data flow: class teacher submits, reviewer approves (online)
 

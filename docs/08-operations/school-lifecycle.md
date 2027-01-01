@@ -101,7 +101,7 @@ Whether the school wants a register of former students that is kept longer (inst
 | # | Step | Who |
 |---|------|-----|
 | 1 | Written request from the school sponsor. Reason recorded | Sponsor |
-| 2 | Proposed second confirmation by `head_teacher` for a deletion request, and a 14 day maximum for a support grant (OQ-030, **proposal**, not yet a requirement) | `school_admin`, `head_teacher` |
+| 2 | Second confirmation by `head_teacher` for a deletion request (FR-SCH-004) and a 7 day maximum for a support grant (FR-SCH-005, OQ-030) | `school_admin`, `head_teacher` |
 | 3 | Check for a legal hold or open disputes | Operator, lawyer if unsure |
 | 4 | **Export**: every table of the school as CSV and the reports as PDF, plus the documents from storage, into a private bucket. Download through a signed link by `school_admin` (S-SET-07). The export is logged and watermarked | `school_admin` |
 | 5 | The school confirms in writing that it has the export and can open it | Sponsor |

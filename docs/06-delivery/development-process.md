@@ -59,7 +59,7 @@ A story is done when **all** of these are true.
 | 4 | Screen matches the wireframe and the screen-role matrix, or the deviation is recorded | Review note |
 | 5 | Both languages exist for every new string (NFR-USE-001) | String coverage check |
 | 6 | Accessibility check for the screen (44 px targets, contrast 4.5 to 1, keyboard and screen reader basics, see [accessibility-and-low-end-devices.md](../05-ux/accessibility-and-low-end-devices.md)) | Checklist |
-| 7 | Bundle budget holds: initial JavaScript at most 200 KB compressed, sign-in route at most 250 KB in total until OQ-033 is closed (NFR-PER-002) | CI size report |
+| 7 | Bundle budget holds: initial JavaScript at most 200 KB compressed, sign-in route at most 250 KB in total (NFR-PER-002) | CI size report |
 | 8 | No personal data in logs, URLs, notifications, monitoring payloads (NFR-PRI-006, [audit-and-logging.md](../03-architecture/audit-and-logging.md) section 4) | Marker test |
 | 9 | New field has a purpose and a class in the [data dictionary](../04-data/data-dictionary.md). New table has a retention rule | PR checklist |
 | 10 | Audit event exists for every approval, return, override, role change and export in the story (FR-AUD-001) | Suite |

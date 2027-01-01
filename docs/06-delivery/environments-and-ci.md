@@ -50,7 +50,7 @@ flowchart TD
 | SQL checks | Policy on every table, definer functions with empty search path, none executable by `public` or `anon`, no definer function taking a user ID argument (tests T1.x) | NFR-SEC-003 |
 | Secret scan | No key in the repository or the browser bundle. Only the public anon key is in the bundle | NFR-SEC-004 |
 | Dependency scan | High-severity findings fixed or accepted in writing within 14 days | NFR-SEC-008 |
-| Bundle size | Initial JavaScript at most 200 KB compressed, sign-in route at most 250 KB (OQ-033) | NFR-PER-002 |
+| Bundle size | Initial JavaScript at most 200 KB compressed, sign-in route at most 250 KB | NFR-PER-002 |
 | Documentation checks | Relative links and Mermaid blocks parse | Repository rule |
 | Staging end to end | Acceptance tests marked **E2E** in the [catalogue](../07-quality/acceptance-test-catalogue.md) | NFR-MNT-003 |
 

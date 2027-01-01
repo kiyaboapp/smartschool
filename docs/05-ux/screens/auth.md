@@ -177,7 +177,7 @@ Three steps on one screen path: request, code, new password. Offline: the screen
 
 **Fields:** new password, repeat, acceptance checkbox. **Validations:** same password rules as S-AUT-02. The checkbox must be ticked, the acceptance time and notice version are stored. **Actions:** continue. For roles that must use two-factor (FR-AUT-005, FR-AUT-006) the next screen is S-AUT-04 in setup mode.
 
-The notice text itself is owned by the legal checklist (delivery section, later pass) and must exist in English and Kiswahili before the pilot (NFR-PRI-008).
+The notice text itself is owned by the [legal checklist](../../06-delivery/legal-checklist.md) and must exist in English and Kiswahili before the pilot (NFR-PRI-008).
 
 ## S-AUT-04 Two-factor code (Msimbo wa hatua mbili)
 

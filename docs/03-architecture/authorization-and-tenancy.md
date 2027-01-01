@@ -189,4 +189,4 @@ A `security definer` function runs with the rights of its owner, which bypass RL
 | Token issued before a role was removed | The next request is denied |
 | Definer function called with a forged user argument | No such argument exists (lint) |
 
-The full list maps to AT-001 onward in [acceptance-criteria.md](../02-requirements/acceptance-criteria.md) and is built in `docs/07-quality` (later pass).
+The full list maps to AT-001 onward in [acceptance-criteria.md](../02-requirements/acceptance-criteria.md) and is built in [07-quality](../07-quality/acceptance-test-catalogue.md).

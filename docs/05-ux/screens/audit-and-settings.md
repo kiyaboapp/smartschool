@@ -246,7 +246,7 @@ Kiswahili:
 +----------------------------------------+
 ```
 
-**Fields:** export request, deletion request, confirmation code. **Validations:** the deletion request needs the typed school code, a recorded export, and a second confirmation from `head_teacher` (the second confirmation is a proposed control, OQ-030, not yet in the requirements). Two-factor must be fresh (sign-in within 10 minutes). **Actions:** request export, request deletion. The platform administrator does not see the content. Export and deletion run as operator procedures.
+**Fields:** export request, deletion request, confirmation code. **Validations:** the deletion request needs the typed school code, a recorded export, and a second confirmation from `head_teacher` (FR-SCH-004, OQ-030). Two-factor must be fresh (sign-in within 10 minutes). **Actions:** request export, request deletion. The platform administrator does not see the content. Export and deletion run as operator procedures.
 
 ## S-SET-08 Support access grant (Ruhusa ya msaada)
 
@@ -274,4 +274,4 @@ Kiswahili:
 +----------------------------------------+
 ```
 
-**Fields:** grantee, read-only flag, expiry, reason, active grants. **Validations:** expiry is required and at most 14 days, a reason is required, read-only is the default. The maximum of 14 days is a proposed default, not yet a requirement (OQ-030). **Actions:** grant, revoke at any time. Grants and every access under a grant are logged (`support.granted`, `support.revoked`, FR-AUD-001). A `platform_admin` has no access without a grant (FR-SCH-005).
+**Fields:** grantee, read-only flag, expiry, reason, active grants. **Validations:** expiry is required and at most 7 days (FR-SCH-005, the same limit as the `support_grants` check in the draft schema), a reason is required, read-only is the default. A longer need is met by a new grant (OQ-030). **Actions:** grant, revoke at any time. Grants and every access under a grant are logged (`support.granted`, `support.revoked`, FR-AUD-001). A `platform_admin` has no access without a grant (FR-SCH-005).

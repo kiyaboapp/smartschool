@@ -61,7 +61,7 @@ These decisions are not in the requirements yet, or fill a gap. They are marked 
 | The approval queue shows only items eligible now, with the reason | S-REV-01 | Decided by ADR-0003 |
 | The Head sees counts of pending and returned items and figures of approved items only | S-DSH-03, S-ATT-03 | Decided (FR-ATT-009) |
 | Class teacher may edit enrolments of the stream and cannot add students | S-ADM-14 | Draft default, OQ-029 |
-| Second confirmation by the Head for school deletion, 14 day maximum for support access | S-SET-07, S-SET-08 | Open, OQ-030 |
+| Second confirmation by the Head for school deletion, 7 day maximum for support access | S-SET-07, S-SET-08 | Decided (default), OQ-030 |
 | Per-school times and limits (cut-off 09:30, evening report 16:30, SMS cap, textbook target) | S-SET-05 | Open, OQ-032, not columns of the draft schema yet |
 | Sign-in route budget of 250 KB | Accessibility doc | Open, OQ-033 |
 | Dark theme not included | Tokens | Decided for R1 to R3 |
@@ -73,7 +73,7 @@ These decisions are not in the requirements yet, or fill a gap. They are marked 
 |-----|--------|----------------|
 | No textbook tables in the draft schema | S-BOK-01 to S-BOK-03 fields are design input for a later migration | [screens/textbooks.md](screens/textbooks.md) |
 | `school_settings` lacks four operating settings | S-SET-05 shows them as planned | OQ-032 |
-| NFR-PER-001 and NFR-PER-002 do not agree at 400 kbit/s | A 500 KB route takes 10.2 s, the sign-in budget is 8 s | OQ-033 |
+| NFR-PER-001 and NFR-PER-002 do not agree at 400 kbit/s | A 500 KB route takes 10.2 s, the sign-in budget is 8 s. Fixed by splitting the budget per route | OQ-033 (Decided), NFR-PER-002 |
 | The roles document gives `class_teacher` CRU on the stream roll, the draft schema leaves creation to `school_admin` | S-ADM-14 follows the schema | OQ-029 |
 | No reason for the Head to see unapproved figures in an emergency | Screens follow FR-ATT-009 | OQ-021 |
 | The structured in-app lesson plan is release R3 | S-LES-05 is upload only | FR-DOC-006 |

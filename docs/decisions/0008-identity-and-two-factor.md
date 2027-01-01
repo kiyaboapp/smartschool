@@ -52,7 +52,7 @@ The source uses username and password, with no reset and no stated identifiers. 
 
 ## Notes
 
-Spike items before R1 build (tracked in the delivery plan, later pass):
+Spike items before R1 build (tracked in the delivery plan, [estimates.md](../06-delivery/estimates.md) and [development-process.md](../06-delivery/development-process.md)):
 1. Confirm that the identity service gives no native recovery codes and choose the table design.
 2. Confirm whether a hook on the chosen plan can reject sign-in after a temporary password expires. The fallback is the scheduled job that randomises the stored password.
 3. Confirm phone plus password sign-in for accounts created by an admin without a confirmation SMS.

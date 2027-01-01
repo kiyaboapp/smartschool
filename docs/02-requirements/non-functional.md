@@ -49,13 +49,13 @@ Legal background and sources are in [tanzania-context.md](../01-vision-and-scope
 
 | ID | Requirement | Target and check | Pri | Rel |
 |----|-------------|------------------|-----|-----|
-| NFR-PER-001 | First load of the sign-in page on a mid-range Android phone over a throttled connection of 400 kbit/s and 400 ms round trip completes in 8 s or less. Repeat visits load in 3 s or less. | Measured with browser throttling and on a real phone, 5 runs, median. | M | R1 |
-| NFR-PER-002 | Initial JavaScript for the main route is 200 KB or less after compression. Total route data is 500 KB or less. | Bundle size check in CI. | M | R1 |
+| NFR-PER-001 | First load of the sign-in page on a mid-range Android phone over a throttled connection of 400 kbit/s and 400 ms round trip completes in 8 s or less. Repeat visits load in 3 s or less. This holds because the sign-in route is small (NFR-PER-002): at 400 kbit/s, 250 KB takes 5.1 s plus about 1.6 s of round trips. | Measured with browser throttling and on a real phone, 5 runs, median. | M | R1 |
+| NFR-PER-002 | The **sign-in route** is 250 KB or less in total and 150 KB or less of JavaScript, after compression. The **main route** has 200 KB or less of initial JavaScript and 500 KB or less of total data on the first visit, which is loaded after sign-in while the app shell is cached for later visits. | Bundle size check in CI for both routes. | M | R1 |
 | NFR-PER-003 | Attendance form for a stream of 60 students opens in 2 s and submits in 3 s over the same throttled link. | Measured. | M | R1 |
 | NFR-PER-004 | Term attendance report for a school of 1,500 students returns in 5 s or less on the online path. | Measured on seeded data. | S | R1 |
 | NFR-PER-005 | Screens work on a phone of 2 GB RAM and a 360 px wide display. | Tested on one low-end device. | M | R1 |
 
-The source target "pages under 3 s on 3G" was untested and depends on what 3G means in practice. The numbers above are starting points to be adjusted after the pilot measurements (OQ-010).
+Rationale for NFR-PER-001 and NFR-PER-002 together (OQ-033): a 500 KB route takes 10.2 s at 400 kbit/s, more than the 8 s sign-in budget, so the budget applies to the small sign-in route and the larger main route is a one-time cost after sign-in. The source target "pages under 3 s on 3G" was untested and depends on what 3G means in practice. The numbers above are starting points to be adjusted after the pilot measurements (OQ-010).
 
 ## AVA: Availability and recovery
 

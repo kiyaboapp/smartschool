@@ -61,7 +61,7 @@ Transfer time = bytes x 8 / bandwidth, not counting round trips or parsing. Comp
 | 400 KB | 8.2 s | 3.3 s |
 | 500 KB | 10.2 s | 4.1 s |
 
-**Finding for the requirements.** NFR-PER-001 says the sign-in page loads in 8 s or less at 400 kbit/s and 400 ms round trip. NFR-PER-002 allows 500 KB of route data, which alone takes 10.2 s at that speed. The two figures agree only if the **sign-in route is much smaller than the main route**. With about 4 round trips for HTML, CSS, JavaScript and the first API call (4 x 0.4 s = 1.6 s), the sign-in page must transfer at most about 250 KB (5.1 s) to stay under 8 s with margin for parsing. Recommendation for the next revision of the requirements: sign-in route at most 250 KB in total and 150 KB of JavaScript, main route at most 200 KB of JavaScript (as NFR-PER-002), and a service worker that precaches the app shell after sign-in so that repeat visits load in 3 s or less. This is recorded as [OQ-033](../01-vision-and-scope/open-questions.md) and not changed in [non-functional.md](../02-requirements/non-functional.md).
+**Finding for the requirements.** NFR-PER-001 says the sign-in page loads in 8 s or less at 400 kbit/s and 400 ms round trip. NFR-PER-002 allows 500 KB of route data, which alone takes 10.2 s at that speed. The two figures agree only if the **sign-in route is much smaller than the main route**. With about 4 round trips for HTML, CSS, JavaScript and the first API call (4 x 0.4 s = 1.6 s), the sign-in page must transfer at most about 250 KB (5.1 s) to stay under 8 s with margin for parsing. Recommendation for the next revision of the requirements: sign-in route at most 250 KB in total and 150 KB of JavaScript, main route at most 200 KB of JavaScript (as NFR-PER-002), and a service worker that precaches the app shell after sign-in so that repeat visits load in 3 s or less. This was recorded as [OQ-033](../01-vision-and-scope/open-questions.md) and is now applied in [non-functional.md](../02-requirements/non-functional.md) (NFR-PER-001 and NFR-PER-002 state the budget per route).
 
 ### 3.3 Performance rules for screens
 
@@ -110,5 +110,5 @@ Offline behaviour is in [offline-first-and-sync.md](../03-architecture/offline-f
 | Automated checks | Axe or Lighthouse accessibility audit on each screen in the screens list | Each release |
 | Screen reader | TalkBack walk through S-AUT-01, S-ATT-01, S-REV-02, S-LES-02 on a real phone | Before the pilot |
 | Text size | 200 percent and 320 dp reflow on S-ATT-01 and S-RPT-02 | Before the pilot |
-| Low-end run | A phone of 2 GB RAM on the 400 kbit/s profile: NFR-PER-001 and NFR-PER-003 | Before the pilot, see the performance plan (later pass) |
+| Low-end run | A phone of 2 GB RAM on the 400 kbit/s profile: NFR-PER-001 and NFR-PER-003 | Before the pilot, see the [performance test plan](../07-quality/performance-test-plan.md) |
 | Usability | 5 teachers, timed: attendance in 2 minutes, a lesson record in 1 minute (NFR-USE-003) | Pilot |

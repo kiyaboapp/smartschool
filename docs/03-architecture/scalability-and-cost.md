@@ -1,6 +1,6 @@
 # Scalability and cost
 
-Requirements: NFR-SCL-001, NFR-SCL-002, NFR-PER-001 to NFR-PER-005, NFR-AVA-001 to NFR-AVA-005, NFR-COS-001, NFR-COS-002. The full per-school cost model is in `docs/08-operations/cost-model.md` (later pass). This file gives the sizing logic and verified price inputs so that architecture choices are checked against cost.
+Requirements: NFR-SCL-001, NFR-SCL-002, NFR-PER-001 to NFR-PER-005, NFR-AVA-001 to NFR-AVA-005, NFR-COS-001, NFR-COS-002. The full per-school cost model is in [cost-model.md](../08-operations/cost-model.md). This file gives the sizing logic and verified price inputs so that architecture choices are checked against cost.
 
 ## 1. Design target
 
@@ -129,7 +129,7 @@ Unchanged from the requirements and listed here so that architecture choices can
 | Budget | Value | Architecture consequence |
 |--------|-------|--------------------------|
 | First load of sign-in page over 400 kbit/s, 400 ms | 8 s or less (NFR-PER-001) | Code splitting. Sign-in route loads the identity library and nothing else. Static assets through a CDN |
-| Initial JavaScript | 200 KB or less compressed (NFR-PER-002) | No heavy UI kit. PDF, charts and the local store load on demand |
+| Sign-in route and initial JavaScript | Sign-in route 250 KB or less with 150 KB of JavaScript, main route 200 KB of JavaScript or less, compressed (NFR-PER-002) | No heavy UI kit. PDF, charts and the local store load on demand |
 | Attendance form for 60 students | Open 2 s, submit 3 s (NFR-PER-003) | Roll from local cache or one small request. Submit is one function call |
 | Device | 2 GB RAM, 360 px wide (NFR-PER-005) | Virtualised long lists only above 200 rows. No large in-memory report tables |
 

@@ -59,13 +59,13 @@ Action codes: **C** create, **R** read, **U** update, **D** delete (soft), **S**
 | Timetable (base) | CRU | R | R | CRU | R | R | R | R | R | own R | - |
 | Timetable cover and swaps (date-specific) | CRU | R | R | CRU | CRU (propose) | R | R | R | R | own R | - |
 | Duty roster | CRU | R | CRU | R | R | CRU | CRU | own R | R | R | - |
-| Student attendance | R (counts) | R approved only | R all | R (counts) | R (counts) | R, A | R, A (fallback) | R (counts) | stream C, U, S | - | - |
+| Student attendance | R (counts) | R approved only, X (override at level 4) | R all, A (fallback) | R (counts) | R (counts) | R, A | R, A (fallback) | R (counts) | stream R, C, U, S | - | - |
 | Absentee names (attendance detail) | - | R approved only | R | - | - | R | R | - | stream R | - | - |
 | Absent-student follow-up (discipline) | - | R | R | - | - | CRU | CRU | - | stream R | - | - |
-| Staff attendance | R (counts) | R approved only | R, A (fallback) | R | R | CRU | CRU | - | - | own R | - |
-| Lesson records | R | R approved only | R, A (fallback) | R, A | CRU, S (on behalf) | - | - | - | stream R | own CRU, S (when mode allows) | - |
+| Staff attendance | R (counts) | R approved only, A (fallback) | R, A (fallback) | R | R | CRUS | CRUS | - | - | own R | - |
+| Lesson records | R | R approved only, X (override) | R, A (fallback) | R, A, and CRU, S (on behalf, only when the mode allows, never reviews own entry) | CRU, S (on behalf) | - | - | - | stream R | own CRU, S (when mode allows) | - |
 | Exercises | R | R | R | R | CRU | - | - | - | stream R | own CRU (when mode allows) | - |
-| Teaching documents (plans, schemes) | R | R | R | R, A | CRU, S (on behalf) | - | - | - | - | own CRU, S (when mode allows) | - |
+| Teaching documents (plans, schemes) | R | R, X (override) | R, A (fallback) | R, A, and CRU, S (on behalf, only when the mode allows, never reviews own entry) | CRU, S (on behalf) | - | - | - | - | own CRU, S (when mode allows) | - |
 | Missed-lesson follow-up | R | R, X (comment, close) | R, X (explanation, fallback confirm) | R, X (confirm, waive) | CRU, X (record explanation, propose promise, confirm with conditions) | - | - | - | - | own R, X (acknowledge promise, report make-up) | - |
 | Announcements | CRUD | CRUD | CRUD | R | R | R | R | CRU (during duty) | R | R | R |
 | Duty conduct report | R | R | R | R | R | R | R | own CRU | - | - | - |
@@ -76,6 +76,10 @@ Action codes: **C** create, **R** read, **U** update, **D** delete (soft), **S**
 
 Notes on entries marked X:
 
+- **head_teacher** override X (student attendance, lesson records, documents): the last-resort approval at the final fallback level. A written comment is required, the use is reported to `school_admin` and listed in the audit log (section 6, BR-030). It is not a routine right, and the head otherwise sees approved data only (rule 4).
+- **deputy_head** fallback A: approves or returns only when the item has reached the deputy's level by delegation, timeout, exclusion or vacancy (section 6). Documents follow the same chain as lesson records.
+- **chief_academic** on lesson records and documents: the chief may key a record for a teacher when `lesson_entry_mode` is `academic_office` or `both` (source behaviour, and the draft schema function `mode_allows_entry` allows it). The chief is then the author, so same-person exclusion (rule 2) sends the item to `deputy_head`. The matrix follows the draft schema and the screens, and the chain table in section 6 lists the chief as a possible author.
+- **Discipline masters** submit staff attendance (S) so that the record reaches `deputy_head`. Without S the chain in section 6 cannot start.
 - **head_teacher** in missed-lesson follow-up: add the Head comment and close the case (FR-FUP-006). In the emergency override (section 6) the head may also approve an item stuck at the last level.
 - **deputy_head** in missed-lesson follow-up: may record the teacher's explanation, and confirms compensation only when `chief_academic` is unavailable or is the teacher concerned.
 - **chief_academic** in missed-lesson follow-up: confirms compensation and may waive a make-up with a reason (waiver also needs `deputy_head` acknowledgement, FR-FUP-008).
@@ -106,8 +110,8 @@ Full design and rationale: [ADR-0003](../decisions/0003-fallback-approver-design
 | Record type | Author | Level 1 reviewer | Level 2 (fallback) | Level 3 (fallback) | Level 4 (last resort) |
 |-------------|--------|------------------|--------------------|--------------------|------------------------|
 | Student attendance | `class_teacher` | `senior_discipline` | `assistant_discipline` | `deputy_head` | `head_teacher` (override, comment required) |
-| Lesson record | `subject_teacher` or `assistant_academic` | `chief_academic` | `deputy_head` | `head_teacher` (override) | none, then `school_admin` alert |
-| Teaching document | `subject_teacher` or `assistant_academic` | `chief_academic` | `deputy_head` | `head_teacher` (override) | none, then `school_admin` alert |
+| Lesson record | `subject_teacher`, `assistant_academic` or `chief_academic` (on behalf, see the notes) | `chief_academic` | `deputy_head` | `head_teacher` (override) | none, then `school_admin` alert |
+| Teaching document | `subject_teacher`, `assistant_academic` or `chief_academic` (on behalf) | `chief_academic` | `deputy_head` | `head_teacher` (override) | none, then `school_admin` alert |
 | Staff attendance | `senior_discipline` or `assistant_discipline` | `deputy_head` | `head_teacher` | none | none |
 | Missed-lesson compensation | `subject_teacher` reports, `assistant_academic` confirms | `chief_academic` (or `assistant_academic` under the second-party rule above) | `deputy_head` | none | none |
 

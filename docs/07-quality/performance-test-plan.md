@@ -2,9 +2,9 @@
 
 Requirements: NFR-PER-001 to NFR-PER-005, NFR-SCL-001, NFR-SCL-002, NFR-AVA-001. Budgets and arithmetic come from [accessibility-and-low-end-devices.md](../05-ux/accessibility-and-low-end-devices.md) section 3 and [scalability-and-cost.md](../03-architecture/scalability-and-cost.md). The real devices and speeds at the pilot school are unknown (OQ-010), so the profile below is a **planning value** to be replaced by measurement.
 
-## 1. Conflict in the budgets to resolve first (OQ-033)
+## 1. Conflict in the budgets, resolved in the requirements (OQ-033)
 
-NFR-PER-001 needs the sign-in page in 8 s at 400 kbit/s and 400 ms round trip. NFR-PER-002 allows 500 KB of route data. At 400 kbit/s, 500 KB takes 500 x 1024 x 8 / 400,000 = 10.2 s, so the two figures cannot both hold for one page. The plan uses the recommendation in OQ-033:
+NFR-PER-001 needs the sign-in page in 8 s at 400 kbit/s and 400 ms round trip. NFR-PER-002 as first written allowed 500 KB of route data for every route. At 400 kbit/s, 500 KB takes 500 x 1024 x 8 / 400,000 = 10.2 s, so the two figures cannot both hold for one page. NFR-PER-002 now states the budget per route, and the plan uses it (OQ-033, confirm on real devices under OQ-010):
 
 | Budget | Value | Transfer time at 400 kbit/s | Note |
 |--------|-------|-----------------------------|------|

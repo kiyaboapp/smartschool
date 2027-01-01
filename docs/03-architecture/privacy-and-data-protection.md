@@ -77,7 +77,7 @@ A legal hold (dispute) can suspend the archive job for a school. It is a setting
 
 ## 6. Data subject rights
 
-Procedure summary (full procedure in `docs/08-operations/data-subject-requests.md`, later pass):
+Procedure summary (full procedure in [data-subject-requests.md](../08-operations/data-subject-requests.md)):
 
 | Right | Mechanism |
 |-------|-----------|

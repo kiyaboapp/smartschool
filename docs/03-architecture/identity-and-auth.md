@@ -139,4 +139,4 @@ Some session features (single session per user, session timeouts, leaked passwor
 | SMS provider that reliably delivers in Tanzania, sender ID rules, cost, TCRA requirements | OQ-013 |
 | SMS as second factor, and who pays | OQ-023 |
 | Leaders without smartphones | OQ-024 |
-| Recovery codes and password expiry hooks on the chosen plan, confirmed in a spike before R1 build | Spike list in `docs/06-delivery` (later pass) |
+| Recovery codes and password expiry hooks on the chosen plan, confirmed in a spike before R1 build | Spike list in [06-delivery](../06-delivery/estimates.md) |
