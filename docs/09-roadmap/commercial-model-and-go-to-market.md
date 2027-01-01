@@ -42,7 +42,7 @@ Reading: with 5 support hours, a price below about TZS 80,000 per school per mon
 | Onboarding fee plus subscription | One-time fee covers import and training (see [training-and-onboarding.md](../06-delivery/training-and-onboarding.md)), then a lower monthly price | Pays for the most support-heavy month | A barrier at the start for a school with a small budget |
 | Free with paid add-ons | Free core, paid SMS, exports, extra modules | Lowers the barrier | Free users still cost support. Hard to fund. Not recommended before support cost is known |
 
-**Recommended default (OQ-039):** a flat price per school per month with an annual, per-term invoice, stated in TZS, with SMS passed through at cost. Revisit per-student or tiers when at least 10 schools exist and the support hours are known by school size. The equivalence of the forms at 600 students: TZS 1,000 per student per year = TZS 50,000 per month, 2,000 = 100,000, 3,000 = 150,000.
+**Recommended default (OQ-039):** a flat price per school per month, invoiced once per term in advance (the monthly price times the months the term covers), stated in TZS, with SMS passed through at cost. Revisit per-student or tiers when at least 10 schools exist and the support hours are known by school size. The equivalence of the forms at 600 students: TZS 1,000 per student per year = TZS 50,000 per month, 2,000 = 100,000, 3,000 = 150,000.
 
 ## 4. Pricing scenarios
 
@@ -61,13 +61,13 @@ Running cost at 20 schools = 286,000 + 20 x 5 x 14,000 = 1,686,000. At 50 school
 
 ### 4.2 What it takes to pay for development (illustration)
 
-Using C3 (TZS 2,500,000 per month for one developer, an assumption) and the expected effort of R1 plus R2 of 132 weeks, about 30 months ([estimates.md](../06-delivery/estimates.md) section 5), the development cost is about **TZS 76 million** (USD 27,000) **before** any rework beyond the estimate. A continuing developer after launch costs TZS 2.5 million per month.
+Using C3 (TZS 2,500,000 per month for one developer, an assumption) and the expected effort of R1 plus R2 of 133 weeks, about 31 months (133 / 4.345 weeks per month, [estimates.md](../06-delivery/estimates.md) section 5), the development cost is about **TZS 77 million** (USD 27,500) **before** any rework beyond the estimate. A continuing developer after launch costs TZS 2.5 million per month.
 
 | Question | B (100,000) | C (150,000) |
 |----------|-------------|-------------|
 | Margin at 50 schools, 5 h support | 1,038,000 per month, **does not** cover one developer (2,500,000) | 3,538,000 per month, **covers** one developer with 1,038,000 left |
 | Margin left after paying one continuing developer, 50 schools | Negative (1,038,000 minus 2,500,000 = -1,462,000) | 1,038,000 per month |
-| Months to recover TZS 76 million from that margin | Never | About 73 months (76,000,000 / 1,038,000) after reaching 50 schools |
+| Months to recover TZS 77 million from that margin | Never | About 74 months (77,000,000 / 1,038,000) after reaching 50 schools |
 | Conclusion | A flat TZS 100,000 does not fund one developer at 50 schools | TZS 150,000 funds one continuing developer at about 50 schools, and the build cost is not recovered within years |
 
 The honest reading: at these assumptions the product is **a small business at best**, that needs about 50 paying schools at about TZS 150,000 per month to sustain one developer, or **outside funding** (grants, sponsor, a partner) for the build. If the support load is 2 hours instead of 5, the same prices work at a much smaller scale (section 5). The product owner should decide whether the aim is a business, a service for one group of schools, or a funded public good, because it changes the price.

@@ -39,6 +39,6 @@ flowchart LR
 
 | Decision | Where | Default if no answer |
 |----------|-------|----------------------|
-| One or two developers | [estimates.md](estimates.md) section 6 | One, with stage A pilot at about week 34 to 38 |
+| One or two developers | [estimates.md](estimates.md) section 6 | One, with stage A pilot at about week 33 to 38 |
 | Lesson entry mode at the pilot | OQ-009 | `both`, with `academic_office` fallback |
 | Who is the legal operator and whether it can register with the PDPC | [legal-checklist.md](legal-checklist.md) | Unknown, blocks Gate 1 |

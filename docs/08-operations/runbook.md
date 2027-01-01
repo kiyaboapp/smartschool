@@ -44,9 +44,9 @@ Open the notification (S-COM-04) and the review detail (S-REV-02). The reason is
 
 | Check | Action |
 |-------|--------|
-| Is the level 1 reviewer absent? | `deputy_head` or `head_teacher` records a delegation or unavailability (S-ADM-05). Level 2 opens after 3 hours (elapsed hours, OQ-026) |
+| Is the level 1 reviewer absent? | `deputy_head` or `head_teacher` records a delegation or unavailability (S-ADM-05). Level 2 opens after 3 school hours for attendance (1 school day for lessons and documents), counted on school days between opening and closing time (OQ-026 decided) |
 | Is there a vacancy alert? | `school_admin` assigns the missing role (S-ADM-04) |
-| Item is 48 hours old with no action | `head_teacher` can approve as override with a comment. It is flagged in the audit |
+| Item has passed its last deadline with no action (attendance 2 school days, lessons and documents 2 school days) | `head_teacher` opens the item (it becomes readable at that point) and can approve as override with a comment. It is flagged in the audit |
 | Author is the only person with the role | Exclusion means another person with the next level reviews. Assign a second person |
 
 ### 6. "The numbers in the report are not what I expect"

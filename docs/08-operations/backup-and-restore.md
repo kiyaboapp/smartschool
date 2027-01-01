@@ -7,12 +7,14 @@ Requirements: NFR-AVA-002 (recovery point 24 hours or less, recovery time 1 scho
 | Data | Copy 1 | Copy 2 (operator controlled) | Retention |
 |------|--------|------------------------------|-----------|
 | Database (all schools) | Provider daily backup on the Pro plan, **kept 7 days** ([pricing](https://supabase.com/pricing) and [backups page](https://supabase.com/docs/guides/platform/backups), retrieved 2027-01-01, High). The free plan has no automatic backups | Weekly logical dump (plain SQL or custom format) of the production database, encrypted, stored outside the provider in an operator-controlled location | Dumps kept **5 weeks** so that they age out within 35 days (FR-SCH-004). The product owner decides if longer retention is needed after the lawyer's view (OQ-006) |
-| Stored files (plans, schemes, exports) | **Not included** in the provider's database backup | Weekly copy of the buckets to the operator-controlled location, encrypted | Same as dumps |
+| Stored files (plans, schemes, exports) | **Not included** in the provider's database backup | **Daily** incremental copy of the buckets to the operator-controlled location, encrypted (only new and changed objects move, so the daily cost is small). A weekly full listing check compares object counts and hashes | Copies of the last 35 days (deleted or overwritten objects stay recoverable for that time). Same ageing rule as dumps |
 | Identity data (users, password hashes) | In the database backup (the `auth` schema). Confirm at the first drill that a restore brings the users back | In the logical dump if the dump role can read it. Confirm | Same |
 | Configuration and secrets | Repository (configuration) and the password manager (secrets) | Offline copy of the break-glass secrets with the product owner | Current |
 | Migrations and front end | Repository and CI artefacts | Repository mirror | Permanent |
 
-**Not verified in this session:** the exact recovery mechanism of the provider's daily backup (restore in place or into a new project), the time it takes for a database of the expected size, and whether the dump role can read `auth` tables on the hosted service. The first restore drill answers these and the answers are written here.
+**Read on the provider's backups page (second read):** restoring a daily backup restores the project in place and the project is inaccessible while it runs (downtime grows with database size). Daily backups do not store the passwords of custom database roles, so those must be reset after a restore. Backups do not include objects stored through the Storage API (the reason for the daily file copy above). If point-in-time recovery is enabled, the provider stops taking daily backups. **Not verified:** the time a restore takes for a database of the expected size, whether the dump role can read `auth` tables on the hosted service, and restore into a new project. The first restore drill answers these and the answers are written here.
+
+**Recovery point, stated plainly.** Database: 24 hours while the provider's daily backup runs. If one day's backup fails the point is up to 48 hours until the operator takes an on-demand dump, which the 36-hour alert triggers (section 3). Files: 24 hours because of the daily copy. The weekly dump is the second copy of the database outside the provider and does not improve the 24-hour figure.
 
 Point-in-time recovery is an add-on (USD 100 per month per 7 days, see [cost-model.md](cost-model.md)). It is **not** needed for an RPO of 24 hours and is not bought in R1. Reconsider if a school demands an RPO under 24 hours.
 
@@ -32,8 +34,9 @@ Point-in-time recovery is an add-on (USD 100 per month per 7 days, see [cost-mod
 |-----|------|-------------|----------|
 | Provider daily backup | Daily (provider) | Provider | Backup list shows no backup for 36 hours |
 | Logical dump | Weekly, Saturday night | Scheduled job in CI or on a small server | The job fails or the file is smaller than 50 percent of the last one |
-| Bucket copy | Weekly, after the dump | Same job | Count of objects differs from the bucket by more than 1 percent |
-| Retention sweep of copies | Weekly | Same job | Any copy older than 35 days remains |
+| Bucket copy | **Daily**, after the provider backup window | Scheduled job (incremental) | Job fails, or the count of objects differs from the bucket by more than 1 percent, or no successful copy for 30 hours |
+| On-demand dump | Within 4 hours of the alert "no provider backup for 36 hours" | Lead developer | Dump not started within 4 hours |
+| Retention sweep of copies | Weekly | Same job | Any dump or file copy older than 35 days remains |
 | Restore drill | **Once per term**, in the first two weeks of term | Lead developer, observed by the product owner | Drill not done by week 3 |
 | Restore test of a single school export | With each school exit | Operator | |
 

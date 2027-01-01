@@ -6,11 +6,11 @@ This section says what comes after the first pilot, in what order, and under whi
 
 | Release | Content | Expected effort, one developer | Gate at the end |
 |---------|---------|-------------------------------|-----------------|
-| R1 | Web, online. Attendance, staff attendance, lessons, documents, follow-up, announcements, dashboards, online reports, in-app notifications, privacy and audit. Pilot at one school (Nundu Secondary School, AS-02) | 257 build days, 85 calendar weeks expected, 116 cautious ([estimates.md](../06-delivery/estimates.md) section 5) | Gate 1 before real data, Gate 2 at the end of the pilot ([pilot-plan.md](../06-delivery/pilot-plan.md)) |
-| R2 | Android shell, offline drafts, PDF, push, optional SMS, multi-school, rollover, two-factor for leadership, support grants, export and deletion, hardening | 142 build days, 47 calendar weeks expected, 64 cautious | Gate 3 before the first paying school ([07-quality/README.md](../07-quality/README.md)) |
+| R1 | Web, online. Attendance, staff attendance, lessons, documents, follow-up, announcements, dashboards, online reports, in-app notifications, privacy and audit. Pilot at one school (Nundu Secondary School, AS-02) | 255 build days before rework, 84 calendar weeks expected, 116 cautious ([estimates.md](../06-delivery/estimates.md) section 5) | Gate 1 before real data, Gate 2 at the end of the pilot ([pilot-plan.md](../06-delivery/pilot-plan.md)) |
+| R2 | Android shell, offline drafts, PDF, push, optional SMS, multi-school, rollover, two-factor for leadership, support grants, export and deletion, hardening | 148 build days before rework, 49 calendar weeks expected, 67 cautious | Gate 3 before the first paying school ([07-quality/README.md](../07-quality/README.md)) |
 | R3 | Extensions chosen after pilot feedback. Candidates below | **Not estimated.** Each item gets its own estimate when chosen | Gate R3: the item-specific conditions in sections 3 and 4 |
 
-R1 and R2 together: 132 weeks expected, 180 cautious for one developer. A second developer is assumed to give a factor of 1.7, which is an assumption and not a measurement. The source claim of 20 weeks is not supported ([estimates.md](../06-delivery/estimates.md) section 4).
+R1 and R2 together: 133 weeks expected, 183 cautious for one developer. A second developer is assumed to give a factor of 1.7, which is an assumption and not a measurement. The source claim of 20 weeks is not supported ([estimates.md](../06-delivery/estimates.md) section 4).
 
 ```mermaid
 flowchart LR

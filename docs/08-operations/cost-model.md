@@ -8,7 +8,7 @@
 
 | Item | Value | Source | Confidence |
 |------|-------|--------|------------|
-| Retrieval date of all prices below | 2027-01-01 (sandbox clock, consistent with page timestamps seen in December 2026) | | |
+| Retrieval date of all prices below | 2027-01-01 (sandbox clock, consistent with page timestamps seen in December 2026). **Second read, same sandbox date:** the Supabase pricing, regions and backups pages were fetched again in a separate pass (after the first review could not re-fetch them) and the plan prices, included quotas, compute sizes, PITR price, 7-day and 14-day backup retention and the region list matched this file. The clock of the sandbox may not be the real date, so the date is a label. Re-read every page before any quote to a school and before ADR-0006 moves from Proposed | | |
 | Exchange rate | **1 USD = 2,808 TZS** (2,808.33 from the rate feed, last updated 2027-01-01 00:02 UTC) | [open.er-api.com](https://open.er-api.com/v6/latest/USD), an aggregator and not the central bank | Medium |
 | Rate used in this file | **1 USD = 2,800 TZS**, rounded. TZS amounts are rounded to the nearest 1,000 | Planning choice | |
 
@@ -18,7 +18,7 @@ The Bank of Tanzania rate page timed out when read, so the central bank rate was
 
 ### 2.1 Supabase (database, authentication, storage, server functions)
 
-Source: [supabase.com/pricing](https://supabase.com/pricing), retrieved 2027-01-01, High. Further items from the [billing guide](https://supabase.com/docs/guides/platform/billing-on-supabase) and the [backups page](https://supabase.com/docs/guides/platform/backups), read in the architecture pass on the same date.
+Source: [supabase.com/pricing](https://supabase.com/pricing), retrieved 2027-01-01 and read a second time in a later pass with the same values, High for the content, Medium for the date label (sandbox clock). Further items from the [billing guide](https://supabase.com/docs/guides/platform/billing-on-supabase) and the [backups page](https://supabase.com/docs/guides/platform/backups), read in the architecture pass on the same date.
 
 | Item | Verified value |
 |------|----------------|
