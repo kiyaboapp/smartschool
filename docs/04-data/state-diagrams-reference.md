@@ -121,7 +121,7 @@ Staff attendance is not an input anywhere in these functions (BR-028). No table 
 
 ## 7. Student status
 
-Stored in `students.status` (current state) and `student_status_events` (history, append only). The diagram is defined here until [state-machines.md](../02-requirements/state-machines.md) carries it. The transition function is `private.student_next_status(from, kind)`, the trigger is `private.student_event_before_insert`.
+Stored in `students.status` (current state) and `student_status_events` (history, append only). The baseline diagram and the event table are in [state-machines.md section 7](../02-requirements/state-machines.md#7-student-status). This section keeps the SQL evidence. The transition function is `private.student_next_status(from, kind)`, the trigger is `private.student_event_before_insert`.
 
 ```mermaid
 stateDiagram-v2

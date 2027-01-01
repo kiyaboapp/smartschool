@@ -6,8 +6,8 @@ This folder is the single place where roles, states, rules and requirement IDs a
 |------|----------|
 | [functional.md](functional.md) | Functional requirements `FR-<AREA>-NNN` with priority, release and source ID. Includes the source ID coverage table. |
 | [non-functional.md](non-functional.md) | Non-functional requirements `NFR-<AREA>-NNN` with measurable targets. |
-| [roles-and-permissions.md](roles-and-permissions.md) | The 12 canonical roles, permission matrix, approval chains and fallback order. |
-| [state-machines.md](state-machines.md) | Attendance, lesson record, document and missed-lesson state diagrams, fallback flow, display semantics. |
+| [roles-and-permissions.md](roles-and-permissions.md) | The 12 canonical roles, permission matrix, approval chains and fallback order, student data by role and field. |
+| [state-machines.md](state-machines.md) | Attendance, lesson record, document, missed-lesson and student status state diagrams, fallback flow, display semantics. |
 | [business-rules.md](business-rules.md) | `BR-NNN` rules. |
 | [acceptance-criteria.md](acceptance-criteria.md) | `AT-NNN` tests in Given, When, Then form with a coverage table. |
 
@@ -47,5 +47,5 @@ Source IDs (A1 to F5) from the original SRS appear only in the **Source** column
 | Compensated lessons | Shown as not taught | Not taught with a compensated badge and two measures |
 | Lesson entry | Academic office keys everything | School setting `lesson_entry_mode`, default `both` |
 | Roles | Tied to job titles, teacher role needed for staff attendance | Roles are school-scoped assignments, baseline staff capabilities |
-| Students | Free-text names in absentee rows | Student roll and enrolment history |
+| Students | Free-text names in absentee rows | Student as the central entity: roll, guardians, status events, enrolment history, derived measures (ADR-0018) |
 | Attendance totals | Counts plus names that must match | Totals derived from per-student marks |

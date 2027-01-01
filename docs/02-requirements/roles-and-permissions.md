@@ -55,7 +55,13 @@ Action codes: **C** create, **R** read, **U** update, **D** delete (soft), **S**
 | Staff accounts and memberships | CRUD | R | R | R (names only) | R (names only) | R (names only) | R (names only) | R (names only) | - | - | - |
 | Role assignments | CRUD, never for the own membership | R | R | - | - | - | - | - | - | - | - |
 | Classes, streams, subjects, topics | CRUD | R | R | CRUD | RU (topics) | R | R | R | R | R | R |
-| Student roll and enrolment | CRUD | R | R | R | R | R | R | - | stream CRU | R (names in own streams) | - |
+| Student roll (name, sex, admission number, status) | CRU (no delete, see BR-040) | R | R | R | R | R | R | - | stream R | stream R (streams where they teach) | - |
+| Enrolment | CRU | R | R | R | R | R | R | - | stream CU | stream R | - |
+| Student status events (admission, transfer, promotion, repeat, graduation, discontinuation) | C, R (append only) | R | R | - | - | - | - | - | stream R | - | - |
+| Guardian contact (name, phone, relationship, consent reference) | CRU | R | R | - | - | R | R | - | R for students on the roll today of the own stream | - | - |
+| Derived measures, at-risk list and student attendance history (from approved marks) | - | R | R | - | - | R | R | - | stream R | - | - |
+| Dismissal of an at-risk flag (with reason) | - | CR | CR | - | - | CR | CR | - | stream CR | - | - |
+| Thresholds of the derived measures | RU | R | R | R | R | R | R | R | R | R | R |
 | Timetable (base) | CRU | R | R | CRU | R | R | R | R | R | own R | - |
 | Timetable cover and swaps (date-specific) | CRU | R | R | CRU | CRU (propose) | R | R | R | R | own R | - |
 | Duty roster | CRU | R | CRU | R | R | CRU | CRU | own R | R | R | - |
@@ -95,7 +101,7 @@ Notes on entries marked X:
 2. **No self-review.** The person who entered a record, or is the teacher concerned, can never review it. The system routes it to the next eligible reviewer.
 3. **Reviewers cannot edit figures.** A reviewer accepts or returns with a written reason (BR-005). A returned record is edited by its author, and a new submission follows.
 4. **Head sees approved data.** `head_teacher` sees aggregate and approved records of student attendance, lesson records and staff attendance. Pending or returned items appear only as counts by status with no figures, so leadership cannot act on unreviewed numbers (test AT-004). The one exception is the last-resort duty: once an item is eligible for the head (it is the head's level by delegation, exclusion, vacancy or deadline), the head reads it, because an override without the evidence would be a blind approval. A lesson record that has a pending revision stays hidden from the head until it reaches the head's level (the pending text is unreviewed, AT-088). Teaching documents are not personal data of children and are visible to the head while under review.
-5. **Need to know for student names.** Absentee names are visible to the listed roles only. Reasons are categories (sick, permitted, truant). Medical detail is never stored (BR-012).
+5. **Need to know for student names.** Absentee names are visible to the listed roles only. Reasons are categories (sick, permitted, truant). Medical detail is never stored (BR-012). Guardian contact, status history and derived measures follow the narrower rules of [section 7](#7-student-data-by-role-and-field).
 6. **Assignment scope is enforced in the database**, not only in the UI (NFR-SEC-002).
 
 ## 5. School settings that change role behaviour
@@ -138,3 +144,48 @@ A level becomes eligible to review an item in exactly one of four ways, none of 
 The staff attendance record is shown as context ("on leave today") but never gates eligibility. That removes the source deadlock, where absence was read from a record that the absent approver was supposed to enter.
 
 Every fallback approval stores the level used and the reason (delegation, timeout, exclusion, vacant, override) and is listed in the audit log (FR-AUD-001).
+
+## 7. Student data by role and field
+
+This section is the field level view of the student data. It is written from the policies in section 18.5 of [schema.draft.sql](../04-data/schema.draft.sql) and the checks T21.8 to T21.20, T21.34, T21.42 to T21.45 and T21.55 to T21.62 in [rls-tests.sql](../04-data/rls-tests.sql). If it and the SQL differ, the SQL is the baseline and this file is corrected. Data classes (P1 to P3) are defined in [privacy-and-data-protection.md](../03-architecture/privacy-and-data-protection.md).
+
+Reading rule of the student row: the database gives a role either the whole row or nothing. There is no column level restriction on reading, so the date of birth is visible to everyone who reads the row. That is why it is optional and off by default (FR-STU-001).
+
+| Role | Student row and enrolments | Guardian name, phone, relationship, consent reference | Status events (with reason) | Derived measures and at-risk list | Flag dismissals | Writes |
+|------|----------------------------|-------------------------------------------------------|-----------------------------|-----------------------------------|-----------------|--------|
+| `school_admin` | All students of the school | Yes, all | Yes | No (the role manages records and is not a reader of marks) | No | Students, enrolments, guardians, links, events, thresholds |
+| `head_teacher` | All | Yes, all | Yes | Yes, from approved marks | Yes | Dismissal |
+| `deputy_head` | All | Yes, all | Yes | Yes | Yes | Dismissal |
+| `chief_academic` | All | No | No | No | No | Nothing on students |
+| `assistant_academic` | All | No | No | No | No | Nothing on students |
+| `senior_discipline`, `assistant_discipline` | All | Yes, all (they contact families, FR-ATT-007) | No | Yes | Yes | Dismissal |
+| `class_teacher` | Students with an enrolment in the own stream | Only for students on the roll **today** of the own stream | Only for students on the roll today of the own stream | Yes, from the marks of the own stream | Yes, own stream | Enrolments of the own stream, dismissal |
+| `subject_teacher` | Students with an enrolment in a stream where they teach (name fields, sex, admission number, date of birth if held) | No, not even in the stream they teach (T21.16) | No (T21.44) | No (T21.59) | No | Nothing on students, cannot dismiss (T21.76) |
+| `duty_teacher` alone, `storekeeper` | None | No (T21.18 for the storekeeper) | No | No | No | Nothing |
+| `platform_admin` | None. A support grant can never name these tables | No | No | No | No | Nothing |
+| Another school's roles | None (T21.81, T21.82) | None | None | None | None | None |
+
+Column by column, for a reader that may read the row:
+
+| Field | Class | Note |
+|-------|-------|------|
+| First name, middle name, last name, full name | P2 | Full name is generated and cannot be written |
+| Admission number | P2 | Unique in the school |
+| Sex | P2 | M or F (BR-016) |
+| Date of birth | P2 | Optional, off by default. Read with the row |
+| Status | P2 | Moved by events only |
+| Guardian full name | P2 | Adult linked to a child |
+| Guardian phone | P2 | E.164, one number. Never part of an export or a report (FR-STU-007) |
+| Relationship, primary flag, consent reference and date | P2 | The reference is a form number, not a scan |
+| Event kind, dates, states | P2 | Counts of transfers and graduations survive pseudonymisation |
+| Event reason, other school name | P2 | Free text, no medical detail (BR-012). Cleared on pseudonymisation |
+| Derived measures | P2 | Computed, not stored. Follow the marks (BR-043) |
+| Dismissal reason | P2 | Free text, deleted on pseudonymisation |
+
+Who writes what, in one line each: only `school_admin` creates and edits students, guardians, links and events (T21.19, T21.20, T21.42). A `class_teacher` adds or changes enrolments of the own stream and dismisses flags of the own stream. Only `school_admin` changes thresholds (T21.70). Nobody edits or deletes an event (T21.38, T21.39) or deletes a guardian (T21.25).
+
+Known limits, stated plainly:
+
+- A `subject_teacher` reads the whole student row of every student in the streams where they teach, including the date of birth if the school entered one. The rule is row level only. If a school wants to hide the date of birth from teachers, it leaves the field empty. A column level split is a possible later change.
+- A `class_teacher` reads the derived measures only from the marks of the own stream. A student who changed stream is measured from the marks of each teacher's own stream ([derived-student-measures.md](../04-data/derived-student-measures.md) section 5).
+- Guardian contact is read by the discipline masters for every student of the school, as they need it to follow up absentees. The access is logged only where the audit rules say so (FR-AUD-001 lists exports, not reads).

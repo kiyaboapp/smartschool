@@ -12,7 +12,7 @@ The **Source** column links each requirement to the source SRS ID. The source ma
 | SCH | School (tenant) and platform |
 | USR | Staff accounts, roles, delegation |
 | ORG | Academic structure: year, term, class, stream, subject, topic, timetable, duty, holidays |
-| STU | Student roll and enrolment |
+| STU | Student roll, guardians, status history and derived measures |
 | ATT | Student attendance |
 | STF | Staff attendance |
 | LES | Lesson records |
@@ -78,15 +78,26 @@ The **Source** column links each requirement to the source SRS ID. The source ma
 | FR-ORG-008 | End-of-term rollover copies the timetable as a draft. End-of-year promotion moves students and creates streams. | S | R2 | new |
 | FR-ORG-009 | Date-specific timetable cover: a substitute teacher, a swap, or a cancelled period, without changing the base timetable. `assistant_academic` proposes, `chief_academic` accepts. | S | R2 | new |
 
-## STU: Student roll and enrolment
+## STU: Student roll, guardians, history and derived measures
+
+The student is the central entity ([ADR-0018](../decisions/0018-student-as-central-entity.md)). The data model is in [schema.draft.sql](../04-data/schema.draft.sql) section 6, the measures in [derived-student-measures.md](../04-data/derived-student-measures.md), the status machine in [state-machines.md section 7](state-machines.md#7-student-status), the screens in [students.md](../05-ux/screens/students.md). FR-STU-001 to FR-STU-005 keep their numbers and meaning and are widened. FR-STU-006 onward are new.
 
 | ID | Requirement | Pri | Rel | Source |
 |----|-------------|-----|-----|--------|
-| FR-STU-001 | A student roll per school: admission number, full name, sex (M or F, see BR-016), date of birth optional, status (active, transferred, withdrawn, graduated, deceased). | M | R1 | new (source has counts only) |
-| FR-STU-002 | Enrolment links a student to a stream for an academic year. The history of enrolments is kept. The "enrolled" figure for a date is derived from enrolments active on that date. | M | R1 | B1 |
-| FR-STU-003 | Roll can be imported from CSV with preview, duplicate detection on admission number, and an error report. | S | R1 | new |
-| FR-STU-004 | Promotion, repeat, transfer-out and graduation update enrolments without deleting history. | S | R2 | new |
-| FR-STU-005 | Student records are visible only to the roles in the matrix (BR-012). Guardian contact data is not stored in R1 to R2. | M | R1 | new |
+| FR-STU-001 | A student roll per school: admission number (unique in the school), first name, optional middle name, last name, sex (M or F, see BR-016), date of birth optional (off by default), and the current status (active, transferred, withdrawn, graduated, deceased). The full name is generated from the name parts and cannot be typed, so the parts and the full name cannot differ. Status is never edited: it follows the recorded events (FR-STU-004, BR-040). | M | R1 | new (source has counts only) |
+| FR-STU-002 | Enrolment links a student to a stream for an academic year with start and end dates. The history of enrolments is kept and a student has at most one enrolment at a time (BR-017). The "enrolled" figure for a date is derived from enrolments active on that date. The term and the form of an enrolment are derived from its stream and dates, not typed (BR-048). | M | R1 | B1 |
+| FR-STU-003 | The roll can be imported from a CSV or spreadsheet file with a preview, a line-numbered error report, duplicate detection on admission number, and a choice to skip or stop on duplicates. Each imported student gets an admission event and an enrolment, so no student exists without history. A second upload of the same file creates no duplicates. | M | R1 | new |
+| FR-STU-004 | `school_admin` records status events: admission, transfer in, transfer out, promoted, repeated, graduated, discontinued, readmitted, deceased. Events are append-only, follow the state machine (BR-040, BR-041), and keep the history. A leaving event ends the open enrolment on the event date. Nothing is deleted. Bulk promotion at year end stays FR-ORG-008. | M | R1 | new |
+| FR-STU-005 | Student records are visible only to the roles in the field access table of [roles-and-permissions.md section 7](roles-and-permissions.md#7-student-data-by-role-and-field). Subject teachers read only the students of the streams where they teach and never read guardians, history or derived measures. Reasons for absence are categories, no diagnosis (BR-012). | M | R1 | new |
+| FR-STU-006 | Guardians: `school_admin` records for a student one or more guardians with full name, one phone number in E.164 format (BR-037), relationship, primary flag (one active primary per student, BR-042), and the reference and date of the paper consent or notice form the school holds (both or neither). A guardian link is ended, not deleted, while the student is on the roll. No other guardian field exists (no email, address, national ID, workplace). | M | R1 | new |
+| FR-STU-007 | Guardian contact is read only by `school_admin`, `head_teacher`, `deputy_head`, `senior_discipline`, `assistant_discipline`, and by `class_teacher` for students on the roll today of the own stream. Subject teachers, `chief_academic`, `assistant_academic`, `storekeeper` and `duty_teacher` read none. Only `school_admin` writes. Once a student leaves the roll the class teacher stops reading that guardian. A guardian phone number is never part of an export or a report. | M | R1 | new |
+| FR-STU-008 | Student profile with a timeline: status events, enrolments by term and form, and attendance history, each shown to the roles that may read it (FR-STU-005, FR-STU-007, FR-STU-012). The events are read by `school_admin`, `head_teacher`, `deputy_head` and the class teacher of the student's current stream. Discipline masters and subject teachers do not read them. | M | R1 | new |
+| FR-STU-009 | Student attendance history: the approved marks of one student by day with status and term, read by the roles that read marks (`deputy_head`, discipline masters, `head_teacher` for approved marks, `class_teacher` for the own stream). Only approved or revising sessions count (BR-043). | M | R1 | new |
+| FR-STU-010 | Derived measures per student, computed when read and never stored (BR-043): attendance rate per term, consecutive absence, repeated unexcused absence in a window, weekday pattern of unexcused absence, trend, and a low-rate flag, as defined in [derived-student-measures.md](../04-data/derived-student-measures.md). Punctuality is not measured (BR-047). | S | R1 | new |
+| FR-STU-011 | At-risk list: active students with at least one flag, with the reasons (`low_rate`, `consecutive_absence`, `repeated_absence`, `truancy_pattern`, `declining_trend`). The list is a prompt to staff, not a record of fact about a child, and says so on screen. A list for a class teacher holds the own stream. `head_teacher`, `deputy_head` and the discipline masters see the whole school. | S | R1 | new |
+| FR-STU-012 | A class teacher, head, deputy or discipline master can dismiss a flag with a written reason of 10 to 300 characters. The date is set by the system. The flag returns when a later absence is approved (BR-046). The dismissal and its reason are kept. Subject teachers cannot dismiss. | S | R1 | new |
+| FR-STU-013 | Thresholds of the derived measures are settings of the school, with defaults and allowed ranges in [derived-student-measures.md section 4](../04-data/derived-student-measures.md#4-thresholds-and-their-settings-keys). Only `school_admin` changes them, every change is audited by field name, and one school never affects another (BR-044). | S | R1 | new |
+| FR-STU-014 | Duplicates: an admission number already in the school is refused. A student with the same name and date of birth as one in the same school gets a warning, and `school_admin` decides. No matching across schools exists (ADR-0010 point 7). | S | R1 | new |
 
 ## ATT: Student attendance
 
@@ -218,7 +229,7 @@ The **Source** column links each requirement to the source SRS ID. The source ma
 |----|-------------|-----|-----|--------|
 | FR-PRV-001 | A privacy notice is shown at first sign-in and available from the footer. Acceptance is recorded. | M | R1 | new |
 | FR-PRV-002 | Sick and permitted reasons are categories only. The system has no field for diagnosis. | M | R1 | source privacy rule |
-| FR-PRV-003 | The operator can process a data-subject request (access, correction, deletion) for a student or staff member through a documented procedure with an audit entry. | S | R2 | new |
+| FR-PRV-003 | The operator can process a data-subject request (access, correction, deletion) for a student, a guardian or a staff member through a documented procedure with an audit entry. Access for a student covers the record, the guardians, the events, the enrolments, the marks and the derived measures computed at that moment. Deletion pseudonymises the student and removes the guardian links and free text ([retention-and-archive.md](../04-data/retention-and-archive.md) section 4). | S | R2 | new |
 | FR-PRV-004 | Export of attendance or student names carries a watermark with the user and date and is logged. | S | R2 | new |
 
 ## Source ID coverage

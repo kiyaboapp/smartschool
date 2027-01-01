@@ -184,3 +184,60 @@ Rules:
 4. The evening report (FR-RPT-001) lists Not entered, Draft, Returned, long-Pending, Not taught (open) and Overdue items, grouped by teacher.
 
 These are **12** display statuses for a period. The same pattern applies to attendance: a stream with no record for a school day is "Not entered" (Haijajazwa), never "zero absent".
+
+## 7. Student status
+
+One record per student, held in `students.status` and moved only by recorded events in `student_status_events` ([ADR-0018](../decisions/0018-student-as-central-entity.md), BR-040, BR-041). Nobody edits the status. The actor of every event is `school_admin`. The SQL is `private.student_next_status` and the trigger `private.student_event_before_insert`, tested as T21.2 and T21.26 to T21.46 ([state-diagrams-reference.md section 7](../04-data/state-diagrams-reference.md#7-student-status) lists the evidence line by line).
+
+```mermaid
+stateDiagram-v2
+    [*] --> Active : "admission or transfer_in by school_admin"
+    Active --> Active : "promoted or repeated by school_admin"
+    Active --> Transferred : "transfer_out by school_admin"
+    Active --> Withdrawn : "discontinued [reason required] by school_admin"
+    Active --> Graduated : "graduated by school_admin"
+    Active --> Deceased : "deceased by school_admin"
+    Transferred --> Active : "readmitted by school_admin"
+    Withdrawn --> Active : "readmitted by school_admin"
+    Transferred --> Deceased : "deceased by school_admin"
+    Withdrawn --> Deceased : "deceased by school_admin"
+    Graduated --> Deceased : "deceased by school_admin"
+```
+
+Status names and their Swahili labels (for screens, see [students.md](../05-ux/screens/students.md)):
+
+| State | Swahili | Meaning | On the roll |
+|-------|---------|---------|-------------|
+| Active | Anasoma | The student is at the school | Yes, if an enrolment is open |
+| Transferred | Amehamia shule nyingine | Left for another school | No |
+| Withdrawn | Ameacha shule | Discontinued, with a reason | No |
+| Graduated | Amehitimu | Finished the last form | No |
+| Deceased | Amefariki | The school records the death (no detail) | No |
+
+Event kinds and what they do:
+
+| Event kind | Swahili | From | To | Effect on the roll |
+|------------|---------|------|----|--------------------|
+| `admission` | Kuandikishwa | none | Active | None by itself. The school adds the enrolment |
+| `transfer_in` | Amehamia hapa | none | Active | None by itself. The other school is named as free text |
+| `promoted` | Amepandishwa darasa | Active | Active | None. A new enrolment for the next year is added separately (reason `promotion`) |
+| `repeated` | Amerudia darasa | Active | Active | None. A new enrolment for the next year (reason `repeat`) |
+| `transfer_out` | Amehama | Active | Transferred | The open enrolment ends on the event date |
+| `discontinued` | Ameacha | Active | Withdrawn | Same. A reason is required |
+| `graduated` | Amehitimu | Active | Graduated | Same |
+| `deceased` | Amefariki | Active, Transferred, Withdrawn, Graduated | Deceased | Same, if an enrolment is open |
+| `readmitted` | Amerudi shuleni | Transferred, Withdrawn | Active | None. The roll does not reopen: `school_admin` adds an enrolment with reason `readmission` |
+
+Guards:
+- **G-LEGAL:** the pair (current state, event kind) is in the tables above. Any other pair, a second admission, or any event after `deceased` fails with `illegal_transition`.
+- **G-DATE:** the event date is not after the school's today (`future_event`) and not before the previous event (`event_out_of_order`).
+- **G-REASON:** `discontinued` has a reason of 3 to 300 characters, with no medical detail (`reason_required`).
+- **G-ENROL:** a leaving event is refused when the student was enrolled on or after the event date (`event_before_enrolment_start`).
+
+Notes:
+- A new student starts `Active` and must get a first event, `admission` or `transfer_in`, before the save completes. There is no student without history.
+- A wrong event is not edited or deleted. A mistaken `transfer_out` or `discontinued` is undone by `readmitted` with a reason. A typo in a reason has no correction path yet (a gap, recorded in the data docs).
+- `Graduated`, `Transferred` and `Withdrawn` students keep their marks for the live window (BR-018). They are dropped from the at-risk list, which lists active students only (BR-046).
+- Pseudonymisation does not change the state. It clears names, guardians, reasons and the other school name ([retention-and-archive.md](../04-data/retention-and-archive.md) section 4).
+- The derived measures are not states. They are computed when read and have no state machine ([derived-student-measures.md](../04-data/derived-student-measures.md)).
+
