@@ -15,7 +15,7 @@ How the product is shown to be correct, safe and fast enough, and how risks are 
 
 | Evidence | Status |
 |----------|--------|
-| Draft schema and 561 database checks ([rls-tests.sql](../04-data/rls-tests.sql)) | Ran on PostgreSQL 19.0 with a Supabase stub. Deliberate mutations were caught (first four, then thirteen after the review of the first version, see [04-data README](../04-data/README.md) section 3) |
+| Draft schema and 581 database checks ([rls-tests.sql](../04-data/rls-tests.sql)) | Ran on PostgreSQL 19.0 with a Supabase stub. Deliberate mutations were caught (first four, then thirteen after the review of the first version, see [04-data README](../04-data/README.md) section 3) |
 | Mermaid diagrams and relative links | Validated by scripts |
 | Anything on a real Supabase project, real browsers, real phones, real networks | **Not done.** No code exists. Every item in the catalogue marked E2E, Measured, Drill or Manual is still to be built |
 | Legal facts | Only those in [legal-checklist.md](../06-delivery/legal-checklist.md) section 1 |

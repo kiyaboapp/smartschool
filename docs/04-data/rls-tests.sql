@@ -1884,4 +1884,85 @@ select tests.is_true('T21.86 the events of the student keep kind and dates but l
   (select count(*) = 4 and bool_and(reason is null and other_school_name is null) from public.student_status_events where student_id = tests.id('D-06'))
   and (select first_name = 'Student' and full_name like 'Student %' from public.students where id = tests.id('D-06')));
 
+-- Other readers (policy coverage): head, deputy, chief academic and a duty teacher who holds no other role
+reset role;
+do $$
+declare m uuid;
+begin
+  perform tests.mk_user('duty_c');
+  insert into public.memberships (school_id, profile_id, job_title) values (tests.id('school_a'), tests.id('duty_c'), 'Staff') returning id into m;
+  perform tests.keep('m_duty_c', m);
+  insert into public.duty_roster (school_id, membership_id, starts_on, ends_on) values (tests.id('school_a'), m, tests.today() - 1, tests.today() + 1);
+end $$;
+select tests.act('head_a');
+select tests.rows('T21.87 the head teacher reads the six students of stream D', $q$select 1 from public.students where id = any (tests.dids())$q$, 6);
+select tests.rows('T21.87b the guardians of school A (two are left after the pseudonymisation)', 'select 1 from public.guardians', 2);
+select tests.rows('T21.87c and the four events of student D-06', format($q$select 1 from public.student_status_events where student_id = %L$q$, tests.id('D-06')), 4);
+select tests.act('deputy_a');
+select tests.rows('T21.88 the deputy head reads the six students of stream D', $q$select 1 from public.students where id = any (tests.dids())$q$, 6);
+select tests.rows('T21.88b the guardians of school A', 'select 1 from public.guardians', 2);
+select tests.rows('T21.88c and the four events of student D-06', format($q$select 1 from public.student_status_events where student_id = %L$q$, tests.id('D-06')), 4);
+select tests.act('chief_a');
+select tests.rows('T21.89 the chief academic master reads the six students of stream D (academic need)', $q$select 1 from public.students where id = any (tests.dids())$q$, 6);
+select tests.rows('T21.89b but no guardian', 'select 1 from public.guardians', 0);
+select tests.rows('T21.89c and no status event', 'select 1 from public.student_status_events', 0);
+select tests.act('duty_c');
+select tests.is_true('T21.90 the duty role alone is on duty today (the persona is not vacuous)', private.is_on_duty(tests.id('school_a')));
+select tests.rows('T21.90b a duty teacher with no other role reads no student of school A', 'select 1 from public.students', 0);
+select tests.rows('T21.90c no guardian, status event or at-risk row', $q$select 1 from (select 1 from public.guardians union all select 1 from public.student_status_events union all select 1 from public.student_at_risk) x$q$, 0);
+select tests.act('plain_a');
+select tests.rows('T21.90d a storekeeper reads no student of school A', 'select 1 from public.students', 0);
+
+-- Only approved marks count: submitted sessions and the newest, unapproved revision of a revising session are excluded
+reset role;
+do $$
+declare sa uuid := tests.id('school_a'); f2 uuid; pid uuid; k int; sess uuid; st text; n int;
+begin
+  select id into f2 from public.levels where school_id = sa and code = 'F2';
+  insert into public.streams (school_id, level_id, academic_year_id, name) values (sa, f2, tests.id('year_a'), 'E') returning id into pid;
+  perform tests.keep('str_a5', pid);
+  perform tests.mk_student('school_a', 'E-01', 'Juma Kweka', 'M', 'str_a5', 'year_a');
+  for k in 0..9 loop
+    st := case when k <= 2 then 'submitted' when k = 3 then 'revising' else 'approved' end;
+    insert into public.attendance_sessions (school_id, stream_id, day, status, revision_no, approved_revision_no, revision_reason, entered_by_membership_id, submitted_at, approved_at)
+    values (sa, pid, tests.d(k), st::public.review_status, case when k = 3 then 2 else 1 end, case when k <= 2 then null else 1 end,
+            case when k = 3 then 'Teacher corrected one mark' end, tests.id('m_admin_a'), now(), case when k <= 2 then null else now() end) returning id into sess;
+    insert into public.attendance_marks (school_id, session_id, revision_no, student_id, status)
+    values (sa, sess, 1, tests.id('E-01'), case when k <= 2 then 'truant' else 'present' end::public.attendance_status);
+    if k = 3 then
+      insert into public.attendance_marks (school_id, session_id, revision_no, student_id, status) values (sa, sess, 2, tests.id('E-01'), 'truant');
+    end if;
+  end loop;
+  select count(*) into n from public.attendance_marks where student_id = tests.id('E-01') and status = 'truant';
+  if n <> 4 then raise exception 'TEST FAILED: fixture has % truant marks, expected 4', n; end if;
+  perform tests.pass('T21.91 fixtures built: student E-01 has three submitted days and a revising day, all four with a truant mark that no reviewer approved');
+end $$;
+select tests.act('deputy_a');
+select tests.is_true('T21.92 derived days hold only approved marks: seven days, none truant (three submitted days and the revising revision 2 are out)',
+  (select count(*) = 7 and count(*) filter (where status = 'truant') = 0 from public.student_attendance_days where student_id = tests.id('E-01')));
+select tests.is_true('T21.93 so the streak is 0, the rate is 100.0 over seven marked days and the student is not flagged',
+  (select current_absence_streak_days = 0 from public.student_attendance_signals where student_id = tests.id('E-01'))
+  and (select attendance_rate_pct = 100.0 and marked_days = 7 from public.student_term_attendance where student_id = tests.id('E-01'))
+  and not exists (select 1 from public.student_at_risk where student_id = tests.id('E-01')));
+reset role;
+update public.attendance_sessions set status = 'approved', approved_revision_no = 2, approved_at = now() where stream_id = tests.id('str_a5') and day = tests.d(3);
+select tests.act('deputy_a');
+select tests.is_true('T21.94 once the revision is approved its truant mark counts: one truant day and a streak of 1',
+  (select count(*) = 7 and count(*) filter (where status = 'truant') = 1 from public.student_attendance_days where student_id = tests.id('E-01'))
+  and (select current_absence_streak_days = 1 from public.student_attendance_signals where student_id = tests.id('E-01')));
+
+-- A dismissed flag returns when a later absence is approved (BR-046)
+select tests.is_true('T21.95 the flag of D-01 is dismissed (T21.78) and its dismissal is kept',
+  (select is_dismissed from public.student_at_risk where student_id = tests.id('D-01'))
+  and (select count(*) = 1 from public.student_flag_dismissals where student_id = tests.id('D-01')));
+-- A session cannot be dated in the future (future_day), so the later absence is simulated the other way round: the dismissal
+-- is moved to the day before the newest approved absence of D-01, as if it had been made before that absence was approved.
+reset role;
+update public.student_flag_dismissals set dismissed_on = tests.d(0) - 1 where student_id = tests.id('D-01');
+select tests.act('deputy_a');
+select tests.is_true('T21.96 an absence approved after the dismissal brings the flag back: not dismissed, reason consecutive_absence, streak 4',
+  (select not is_dismissed and 'consecutive_absence' = any (reasons) from public.student_at_risk where student_id = tests.id('D-01'))
+  and (select current_absence_streak_days = 4 from public.student_attendance_signals where student_id = tests.id('D-01')));
+select tests.is_true('T21.97 the earlier dismissal and its reason are still on file', (select count(*) = 1 and bool_and(reason = 'Family has informed the school') from public.student_flag_dismissals where student_id = tests.id('D-01')));
+
 reset role; select tests.summary();
