@@ -14,6 +14,8 @@
 | G-08 | Compliance with Tanzanian data protection law | Registration, processing agreement, retention job in place before production | R1 to R2 |
 | G-09 | Schools can trust and leave the system | Tenant isolation tests pass, export and deletion exist | R1 to R2 |
 | G-10 | Low cost to run per school | Cost model with verified prices | R1 |
+| G-11 | The student is the central entity: names, enrolment history, status events, guardian links and derived per-student measures, for Tanzanian schools only (owner decision 2027-01-01, [ADR-0018](../decisions/0018-student-as-central-entity.md)) | Student register and derived measures working with role-restricted access | R1 to R2 |
+| G-12 | A free start that is safe: free tiers only with synthetic data, a paid database plan before real student records ([ADR-0019](../decisions/0019-staged-hosting.md)) | No real student record on a free database plan | R1 |
 
 ## Non-goals (for R1 to R3)
 
@@ -21,14 +23,18 @@
 |----------|-----|
 | Fee collection and mobile money payments | Financial regulation and reconciliation are a separate product. Mobile money is only listed in [tanzania-context.md](tanzania-context.md) as context. |
 | Exam marking, grades, NECTA registration and analysis | Valuable, but a different domain. Candidate for a later phase after R3 decision. |
-| Student health records and counselling notes | High sensitivity. The system stores reason categories only (BR-012). |
-| Parent portal and parent SMS | Needs consent design and costs. Candidate for R3 after legal review (OQ-015). |
+| Student health records and counselling notes | High sensitivity. The system stores reason categories only (BR-012). Full student tracking (ADR-0018) does not include illness detail. |
+| Parent portal and parent SMS | Needs consent design and costs. Candidate for R3 after legal review (OQ-013, OQ-040). Guardian contact references are stored from the student register onward (OQ-015, ADR-0018), guardians do not sign in. |
 | Full HR, payroll, leave management | Out of scope. Only staff attendance as a daily record is in scope. |
 | Boarding, dormitories, hostel roll-call | Different workflows (OQ-019). |
-| Operation outside Tanzania | Legal and hosting rules differ (OQ-003). The data model keeps `country` out of the way for later. |
+| Operation outside Tanzania | **Decided 2027-01-01: Tanzania only** (OQ-003). Legal and hosting rules differ. The data model keeps `country` out of the way for later. |
 | Primary and pre-primary schools | Structure is similar but not validated (OQ-012). The data model does not forbid it. |
 | Replacing government reporting systems | The system can export data. It does not claim to be an official system (OQ-016). |
 | AI features | Not needed for the core, and they raise extra privacy questions. |
+
+## Operator and company
+
+The system is operated by **SmartSchool**. Its registered company name and number are placeholders: `[to be filled: registered company name]`, `[to be filled: BRELA number]`. They are not invented ([ADR-0021](../decisions/0021-operator-and-processor-roles.md), OQ-043).
 
 ## Scope boundaries by release
 

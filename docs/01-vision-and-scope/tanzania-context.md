@@ -48,8 +48,9 @@ Mobile money is **out of scope** for R1 to R3 (see [goals-and-non-goals.md](goal
 | A person shall not collect or process personal data without being registered with the Commission as a data controller or data processor. | [PDPC registration page](https://pdpc.go.tz/services/registration/), retrieved 2027-01-01 | High |
 | Registration is online. Public institutions need the institution's TIN certificate. Private organisations need a BRELA certificate, a TIN certificate and an audited financial-year report. NGOs need an NGO registration certificate and TIN certificate. | same | High |
 | The Commission issues permits for transferring personal data outside the country, and assesses whether the destination gives comparable protection. | [PDPC cross-border permit page](https://pdpc.go.tz/services/cross-border-data-transfer-permit/), retrieved 2027-01-01 | High |
-| Exact obligations: lawful bases, rights of data subjects, rules for children's data, breach notification deadline, registration fees and renewal, penalties, pilot exceptions. | Not read from the Act text in this session | **Verify with a lawyer** |
-| Whether a **school** is the controller and the **operator** of SmartSchool is a processor, and whether each needs separate registration. | Reasoning from the registration page, no legal text read | **Verify with a lawyer** (OQ-004) |
+| Exact obligations: lawful bases, rights of data subjects, rules for children's data, breach notification deadline, registration fees and renewal, penalties, pilot exceptions. | Not read from the Act text. Breach deadline searched again on 2027-01-01 without a result ([breach-notification-policy.md](../08-operations/breach-notification-policy.md) section 2) | **Verify with a lawyer** |
+| Whether a **school** is the controller and the **operator** (SmartSchool) is a processor, and whether each needs separate registration. | Reasoning from the registration page, no legal text read ([ADR-0021](../decisions/0021-operator-and-processor-roles.md)) | **Verify with a lawyer** (OQ-004) |
+| The PDPC home page reports 16,063 registered organisations, 617 complaints and 181 data transfer permits offered (November 2026 figures on the page). So registration and permits are in active use. | [PDPC home](https://pdpc.go.tz/), retrieved 2027-01-01 | High |
 
 Consequences for the design: NFR-PRI-001 to NFR-PRI-008, BR-012, BR-018, FR-PRV-001 to FR-PRV-004.
 
@@ -60,11 +61,11 @@ Consequences for the design: NFR-PRI-001 to NFR-PRI-008, BR-012, BR-018, FR-PRV-
 | The source plans Supabase (managed PostgreSQL) for production. Supabase lists project regions in North America (5), Europe (6: Ireland, London, Paris, Frankfurt, Zurich, Stockholm), Asia and Pacific (Mumbai, Singapore, Tokyo, Seoul, Sydney) and South America (Sao Paulo). **No region in Africa and none in Tanzania.** A project region cannot be changed after creation. Full list and analysis in [ADR-0006](../decisions/0006-hosting-and-data-residency.md). | [Supabase regions](https://supabase.com/docs/guides/platform/regions), full page read 2027-01-01 | High |
 | If a hosting region is outside Tanzania, cross-border transfer rules in section 5 apply. | PDPC page above | High for the rule, **verify with a lawyer** for how it applies |
 
-Decision pending: hosting provider and region, with a lawyer's note (OQ-002, NFR-PRI-003). [ADR-0006](../decisions/0006-hosting-and-data-residency.md) is Proposed and records the gate.
+Hosting is staged ([ADR-0019](../decisions/0019-staged-hosting.md), [hosting-and-costs.md](../03-architecture/hosting-and-costs.md)): free pilot with synthetic data, paid database plan before real data, own server later. The region and a lawyer's note are still needed before real data (OQ-002, NFR-PRI-003). [ADR-0006](../decisions/0006-hosting-and-data-residency.md) is Proposed and records the gate.
 
 ## 7. Multi-country versus Tanzania only
 
-The source says the system should also serve schools outside Tanzania, and at the same time relies on Tanzanian law and a Tanzanian registration. These do not fit together: other countries have other laws, curricula and calendars. Decision: R1 to R3 serve Tanzania only (OQ-003). The schema keeps the school as the tenant, so a second country is possible later with its own legal review.
+The source says the system should also serve schools outside Tanzania, and at the same time relies on Tanzanian law and a Tanzanian registration. These do not fit together: other countries have other laws, curricula and calendars. Decision (owner, 2027-01-01, "TANZANIA ONLY"): R1 to R3 serve Tanzania only (OQ-003, Decided). The schema keeps the school as the tenant, so a second country is possible later with its own legal review.
 
 ## 8. Other points to confirm with the school and the authorities
 

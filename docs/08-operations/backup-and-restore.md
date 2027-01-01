@@ -18,6 +18,10 @@ Requirements: NFR-AVA-002 (recovery point 24 hours or less, recovery time 1 scho
 
 Point-in-time recovery is an add-on (USD 100 per month per 7 days, see [cost-model.md](cost-model.md)). It is **not** needed for an RPO of 24 hours and is not bought in R1. Reconsider if a school demands an RPO under 24 hours.
 
+**Free plan warning.** The Supabase Free plan has no automatic backups and pauses after a week of inactivity ([hosting-and-costs.md](../03-architecture/hosting-and-costs.md) section 3.2). Real student records are never held on it. In Stage 0 (synthetic data) the scheduled dump below is still run so that the restore path is proven before Stage 1.
+
+**Own scheduled dump to Cloudflare R2.** A scheduled `pg_dump` (custom format), encrypted before upload, goes to a private R2 bucket. The R2 free tier (10 GB-month, no egress fee, [pricing](https://developers.cloudflare.com/r2/pricing/), retrieved 2027-01-01, High) covers dumps at pilot size. Verify the limits again before Stage 1. The rules in section 2 apply to the bucket too.
+
 ## 2. Where backup copies live
 
 | Rule | Reason |

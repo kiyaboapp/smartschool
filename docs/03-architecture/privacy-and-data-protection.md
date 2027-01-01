@@ -109,15 +109,15 @@ flowchart TD
     T -->|"no"| L["Log as incident, fix, close"]
     T -->|"yes"| C["Contain: revoke keys and sessions, disable accounts, stop exports"]
     C --> A["Assess: which schools, which data classes, how many people, child data?"]
-    A --> N["Notify: affected schools (controllers) without delay"]
-    N --> R{"Lawyer: is notice to the PDPC and to individuals required, and by when?"}
-    R -->|"yes"| P["Notify the Commission within the legal limit, and individuals as advised"]
+    A --> N["Within 24 h of awareness: notify affected schools (controllers)"]
+    N --> R{"Within 48 h, with the lawyer: is notice to the PDPC and to individuals required?"}
+    R -->|"yes"| P["Within 72 h (internal standard) or the legal limit if shorter: notify the Commission, and individuals as advised"]
     R -->|"no"| W["Record the reasoning"]
     P --> F["Fix root cause, review, update risk register"]
     W --> F
 ```
 
-The legal time limit is not stated in the documents read for this project. It must be confirmed by a lawyer before the pilot (NFR-PRI-007). The runbook keeps an incident contact list and a template notice. The plan is rehearsed once a year.
+The legal time limit is not stated in the documents read for this project (searched again on 2027-01-01). It must be confirmed by a lawyer before the pilot (NFR-PRI-007). Until then the **internal** standard applies: school within 24 hours, PDPC notice within 72 hours of awareness ([breach-notification-policy.md](../08-operations/breach-notification-policy.md), [ADR-0020](../decisions/0020-breach-notification-policy.md)). The runbook keeps an incident contact list and a template notice. The plan is rehearsed once a year.
 
 ## 9. Privacy by design checklist for each release
 

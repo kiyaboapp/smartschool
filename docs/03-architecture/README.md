@@ -19,6 +19,7 @@ Decisions and their alternatives are in [decisions](../decisions/README.md). Thi
 | 9 | [security-and-threat-model.md](security-and-threat-model.md) | STRIDE table, trust boundaries, definer function register. |
 | 10 | [privacy-and-data-protection.md](privacy-and-data-protection.md) | Data inventory, children's data, retention, processors. |
 | 11 | [scalability-and-cost.md](scalability-and-cost.md) | Volumes, limits, monthly cost drivers with verified prices. |
+| 12 | [hosting-and-costs.md](hosting-and-costs.md) | Staged hosting (free pilot, Pro before real data, own server), free-tier limits with sources, risks, exit steps. |
 
 ## Architecture in one page
 
@@ -29,7 +30,8 @@ Decisions and their alternatives are in [decisions](../decisions/README.md). Thi
 - **Workflows:** attendance, lessons, documents and missed-lesson cases follow the state machines in [state-machines.md](../02-requirements/state-machines.md). Transitions happen only inside database functions that check role, scope, no-self-review and fallback eligibility.
 - **Offline (R2):** drafts stored on the device, sent with a client-generated idempotency key, with explicit conflict rules per entity ([ADR-0009](../decisions/0009-offline-sync.md)). Reviews are never offline.
 - **Time:** instants are `timestamptz` (UTC). School days are `date` values computed in the school time zone, default `Africa/Dar_es_Salaam` ([ADR-0014](../decisions/0014-time-zone-handling.md)).
-- **Location:** production hosting region and the cross-border transfer question are a gate before real student data is loaded ([ADR-0006](../decisions/0006-hosting-and-data-residency.md), OQ-002).
+- **Location:** production hosting region and the cross-border transfer question are a gate before real student data is loaded ([ADR-0006](../decisions/0006-hosting-and-data-residency.md), OQ-002). Hosting is staged: free pilot with synthetic data, Supabase Pro before real data, own server later; the static front end is on Cloudflare Pages ([ADR-0019](../decisions/0019-staged-hosting.md), [hosting-and-costs.md](hosting-and-costs.md)).
+- **Student:** the student is the central entity with guardians, status events and derived measures ([ADR-0018](../decisions/0018-student-as-central-entity.md)). SmartSchool is operator and processor, the school is controller, to be confirmed ([ADR-0021](../decisions/0021-operator-and-processor-roles.md)).
 
 ## Working table names
 
@@ -58,4 +60,4 @@ Table and function names used in this section were working names when it was wri
 | Files | FR-DOC-001, FR-DOC-004, FR-DOC-007, NFR-SEC-007, OQ-020 | [file-storage.md](file-storage.md) |
 | Audit | FR-AUD-001, FR-AUD-002, NFR-PRI-006, BR-019 | [audit-and-logging.md](audit-and-logging.md) |
 | Privacy | NFR-PRI-001 to NFR-PRI-008, FR-PRV-001 to FR-PRV-004, BR-012, BR-018 | [privacy-and-data-protection.md](privacy-and-data-protection.md) |
-| Scale and cost | NFR-SCL-001, NFR-SCL-002, NFR-COS-001, NFR-AVA-005 | [scalability-and-cost.md](scalability-and-cost.md) |
+| Scale and cost | NFR-SCL-001, NFR-SCL-002, NFR-COS-001, NFR-AVA-005 | [scalability-and-cost.md](scalability-and-cost.md), [hosting-and-costs.md](hosting-and-costs.md) |

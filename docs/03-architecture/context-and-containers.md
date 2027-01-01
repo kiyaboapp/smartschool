@@ -17,7 +17,8 @@ flowchart LR
         SMS["SMS gateway (optional, R2)"]
         MAIL["Email sender (reset codes, notices)"]
         MON["Error monitoring (no personal data)"]
-        CDN["Static hosting and CDN"]
+        CDN["Static hosting and CDN (Cloudflare Pages)"]
+        R2["Backup store (Cloudflare R2, encrypted dumps)"]
     end
     STAFF -->|"attendance, lessons, reviews, reports"| SS
     PADM -->|"create schools, first school_admin"| SS
@@ -27,12 +28,15 @@ flowchart LR
     SS -->|"one-time codes"| MAIL
     SS -->|"scrubbed error reports"| MON
     CDN -->|"serves the app files"| STAFF
+    SS -->|"encrypted scheduled dumps"| R2
 ```
 
 Notes:
 - Students, parents and guardians are not users in R1 to R3. Their data is held, they do not sign in ([vision](../01-vision-and-scope/vision.md), FR-STU-005).
 - The external boxes are **sub-processors** when they see personal data. FCM sees device tokens. The SMS gateway sees phone numbers. The monitoring tool must see neither. See [privacy-and-data-protection.md](privacy-and-data-protection.md).
-- The static host serves only public files (HTML, JavaScript, CSS). It holds no personal data, so its location does not raise the data residency question.
+- The static host serves only public files (HTML, JavaScript, CSS). It holds no personal data, so its location does not raise the data residency question. The primary static host is Cloudflare Pages (free plan), with Vercel Hobby as a non-commercial fallback ([ADR-0019](../decisions/0019-staged-hosting.md), [hosting-and-costs.md](hosting-and-costs.md)).
+- SmartSchool is the **operator** of the system. The school is the data controller and SmartSchool the processor, to be confirmed with a lawyer ([ADR-0021](../decisions/0021-operator-and-processor-roles.md)). Students and their guardian contacts are held data, not users ([ADR-0018](../decisions/0018-student-as-central-entity.md)).
+- The operator also keeps its own scheduled database dumps in a private Cloudflare R2 bucket (encrypted), a sub-processor for backup copies ([backup-and-restore.md](../08-operations/backup-and-restore.md)).
 
 ## 2. Containers (level 2)
 

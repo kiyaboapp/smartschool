@@ -1,6 +1,6 @@
 # Monitoring, alerts and incident response
 
-Requirements: NFR-OPS-001 (errors and slow queries reported without personal data), NFR-AVA-001 (availability measured), NFR-PRI-007 (breach response rehearsed yearly), NFR-SEC-006. Logging rules: [audit-and-logging.md](../03-architecture/audit-and-logging.md) section 4. Breach flow in the architecture: [privacy-and-data-protection.md](../03-architecture/privacy-and-data-protection.md) section 8.
+Requirements: NFR-OPS-001 (errors and slow queries reported without personal data), NFR-AVA-001 (availability measured), NFR-PRI-007 (breach response rehearsed yearly), NFR-SEC-006. Logging rules: [audit-and-logging.md](../03-architecture/audit-and-logging.md) section 4. Breach policy: [breach-notification-policy.md](breach-notification-policy.md). Breach flow in the architecture: [privacy-and-data-protection.md](../03-architecture/privacy-and-data-protection.md) section 8.
 
 ## 1. What is watched
 
@@ -44,9 +44,9 @@ flowchart TD
     D --> E["Preserve evidence: logs, audit rows, timestamps, no edits"]
     E --> F["Assess: which schools, which data classes, how many people, children involved, how long"]
     F --> G["Tell the product owner and the lawyer now"]
-    G --> H["Notify affected schools (controllers) without delay"]
-    H --> I{"Lawyer: notice to the Commission and to individuals required, and by when?"}
-    I -->|"yes"| J["Send notices within the legal limit"]
+    G --> H["Within 24 h of awareness: notify affected schools (controllers)"]
+    H --> I{"Within 48 h, with the lawyer: notice to the Commission and to individuals required?"}
+    I -->|"yes"| J["Within 72 h (internal standard) or the legal limit if shorter: send notices"]
     I -->|"no"| K["Record the reasoning"]
     J --> L["Fix root cause, test, restore service"]
     K --> L
@@ -64,15 +64,17 @@ flowchart TD
 
 ## 4. Personal data breach: notification
 
-**Legal position: not verified.** The Tanzanian deadline and form of notice to the Commission and to individuals could not be read from the Act or from a reliable summary in this project ([legal-checklist.md](../06-delivery/legal-checklist.md) section 2). **Ask the lawyer before the pilot** (L-12) and write the answer here.
+The full policy, templates, severity levels and evidence log are in [breach-notification-policy.md](breach-notification-policy.md) ([ADR-0020](../decisions/0020-breach-notification-policy.md)). This section keeps the summary.
+
+**Legal position: not verified.** The Tanzanian deadline and form of notice to the Commission and to individuals could not be read from the Act or from a reliable summary, again on 2027-01-01 (research record in [breach-notification-policy.md](breach-notification-policy.md) section 2). **Ask the lawyer before the pilot** (L-12) and write the answer there and here.
 
 | Item | Value |
 |------|-------|
 | Legal deadline to notify the Commission | **Unknown. Verify with a lawyer.** Fill in: ______ |
 | Legal deadline to notify data subjects | **Unknown. Verify with a lawyer.** Fill in: ______ |
 | Content the notice must have | **Unknown. Verify with a lawyer** |
-| Who must notify: controller (school) or processor (operator) or both | **Unknown. Verify with a lawyer.** The design assumes the operator informs the school without delay and the school, as controller, decides with the operator's help (AS-11) |
-| **Internal planning target until the lawyer answers** | Tell the affected school within **24 hours** of confirming a personal data breach. Have a draft notice for the Commission ready within **48 hours**, so that a short limit (72 hours is common in other data protection laws, **not** a Tanzanian fact) is not missed. **This is a planning default, not a legal requirement** |
+| Who must notify: controller (school), processor (operator) or both | **Unknown. Verify with a lawyer.** The design assumes the operator informs the school without delay and the school, as controller, decides with the operator's help (AS-11, [ADR-0021](../decisions/0021-operator-and-processor-roles.md)) |
+| **Internal standard until the lawyer answers** | Tell the affected school within **24 hours** of awareness. Decide with the lawyer on notice within 48 hours. Send the PDPC notice, if required, within **72 hours** of awareness. **This is an internal policy, not a legal requirement** |
 
 What the operator gathers for any notice, whatever the legal text says:
 

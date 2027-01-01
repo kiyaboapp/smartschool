@@ -97,7 +97,8 @@ Open the notification (S-COM-04) and the review detail (S-REV-02). The reason is
 | Start of each term | Term checklist in [school-lifecycle.md](school-lifecycle.md). Restore drill ([backup-and-restore.md](backup-and-restore.md)) | School admin, lead developer |
 | Each term | Re-read provider prices ([cost-model.md](cost-model.md)). Check certificate and domain dates | Product owner |
 | When staff leave | Deactivate the membership the same day (BR-039) | `school_admin` |
-| Yearly | Breach rehearsal, secrets rotation, review of the legal checklist | Product owner |
+| Yearly | Breach rehearsal ([breach-notification-policy.md](breach-notification-policy.md): 24 h school, 72 h notice, internal standard), secrets rotation, review of the legal checklist | Product owner |
+| Each term | Check the scheduled dump to R2 ran and the free-tier limits still hold ([hosting-and-costs.md](../03-architecture/hosting-and-costs.md)) | Lead developer |
 
 ## Top ten log
 

@@ -14,9 +14,11 @@ Assumptions are things the plan relies on without proof. Each has an ID, what br
 | AS-08 | Attendance is taken once per day per stream (morning). Period-level attendance is out of scope. | Model changes to per-period attendance. | Ask the school (OQ-018) | Discipline master |
 | AS-09 | Schools are day schools in R1. Boarding roll-call is out of scope. | Extra attendance types are needed. | Ask the school (OQ-019) | Product owner |
 | AS-10 | A single developer with part-time help will build R1. | Schedule and scope slip (see the roadmap). | Roadmap estimate and review | Product owner |
-| AS-11 | The school acts as controller of student data and the operator as processor. | Contract and registration obligations change. | Lawyer (OQ-004) | Product owner |
-| AS-12 | A managed PostgreSQL provider with daily backups is acceptable to schools and to the law. | Hosting changes. | Lawyer and ADR (OQ-002) | Product owner |
+| AS-11 | The school acts as controller of student data and the operator (SmartSchool) as processor. Registered company name and number are placeholders. | Contract and registration obligations change. | Lawyer (OQ-004, [ADR-0021](../decisions/0021-operator-and-processor-roles.md)) | Product owner |
+| AS-12 | A managed PostgreSQL provider with daily backups (paid plan) is acceptable to schools and to the law. The free plan is used with synthetic data only. | Hosting changes. | Lawyer and ADR ([ADR-0019](../decisions/0019-staged-hosting.md), OQ-002) | Product owner |
 | AS-13 | Schools have power and connectivity for at least part of the day. | Offline becomes R1. | Pilot observation | Product owner |
 | AS-14 | The academic calendar has two terms and the Ministry publishes dates. | Calendar entry is manual. Terms are already data. | Circular (OQ-011) | School admin |
 | AS-15 | The source SRS date "December 2026" is correct for version 7.0. The sandbox clock and page timestamps are consistent with it. | Version history is unknown. | Ask the author for history | Product owner |
+| AS-17 | Every school is in Tanzania (owner decision 2027-01-01). | A second country needs its own legal, curriculum and hosting review. | ADR-0007 notes, OQ-003 | Product owner |
+| AS-18 | Schools can supply a student list (CSV or spreadsheet), or the operator keys it once, and guardians give contact details at admission on paper. | Register needs manual keying. | Pilot week 1 (OQ-007, OQ-040) | School admin |
 | AS-16 | Teachers accept entering data on a phone instead of paper. | Academic office keeps keying everything (mode `academic_office`). | Pilot | Product owner |

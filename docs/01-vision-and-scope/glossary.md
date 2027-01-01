@@ -39,6 +39,7 @@ English and Swahili terms used in the documents and the UI. Swahili labels are p
 | Syllabus | Muhtasari wa mtaala, Silabasi | Curriculum content per subject and form. |
 | Enrolment | Uandikishaji | A student being on a stream roll for a year. |
 | Roll | Orodha ya wanafunzi | The list of students. |
+| Guardian | Mlezi | A parent or other adult responsible for a student. Held as contact references, does not sign in. |
 | Duty roster | Ratiba ya zamu | Who is on duty when. |
 | Holiday | Likizo | A non-school day. |
 | NECTA | NECTA, Baraza la Mitihani la Tanzania | National Examinations Council of Tanzania. |
@@ -87,8 +88,12 @@ English and Swahili terms used in the documents and the UI. Swahili labels are p
 |---------|---------|------------|
 | PDPA | Sheria ya Ulinzi wa Taarifa Binafsi | Personal Data Protection Act, 2022. |
 | PDPC | Tume ya Ulinzi wa Taarifa Binafsi | Personal Data Protection Commission. |
-| Data controller | Mdhibiti wa taarifa | Decides why and how personal data is processed. |
-| Data processor | Mchakataji wa taarifa | Processes data for a controller. |
+| Data controller | Mdhibiti wa taarifa | Decides why and how personal data is processed. In SmartSchool the school, to be confirmed with a lawyer ([ADR-0021](../decisions/0021-operator-and-processor-roles.md)). |
+| Data processor | Mchakataji wa taarifa | Processes data for a controller. In SmartSchool the operator, to be confirmed. |
+| Operator | Mwendeshaji wa mfumo | SmartSchool, the organisation that runs the system for schools. Its registered company name and number are placeholders. |
+| Student record | Rekodi ya mwanafunzi | The central entity: name, sex, admission number, enrolment history, status events, guardian links. Attendance and derived measures attach to it ([ADR-0018](../decisions/0018-student-as-central-entity.md)). |
+| Derived measure | Kipimo kinachotokana na data | A per-student figure computed from marks and enrolments, for example attendance rate. Computed, not stored. |
+| Awareness (breach) | Wakati wa kujua tukio | The moment the incident lead confirms that personal data may have been exposed. Starts the 24 and 72 hour clocks of [breach-notification-policy.md](../08-operations/breach-notification-policy.md). |
 | Tenant | Mpangaji (shule) | One school and its data, isolated from others. |
 | RLS | RLS | Row Level Security in the database. |
 | Audit log | Kumbukumbu za ukaguzi | Append-only history of sensitive actions. |

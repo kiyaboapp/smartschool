@@ -1,6 +1,6 @@
 # Scalability and cost
 
-Requirements: NFR-SCL-001, NFR-SCL-002, NFR-PER-001 to NFR-PER-005, NFR-AVA-001 to NFR-AVA-005, NFR-COS-001, NFR-COS-002. The full per-school cost model is in [cost-model.md](../08-operations/cost-model.md). This file gives the sizing logic and verified price inputs so that architecture choices are checked against cost.
+Requirements: NFR-SCL-001, NFR-SCL-002, NFR-PER-001 to NFR-PER-005, NFR-AVA-001 to NFR-AVA-005, NFR-COS-001, NFR-COS-002. The full per-school cost model is in [cost-model.md](../08-operations/cost-model.md). The staged hosting plan (free pilot, paid plan before real data, own server later), free-tier limits with sources and exit steps are in [hosting-and-costs.md](hosting-and-costs.md) and [ADR-0019](../decisions/0019-staged-hosting.md). This file gives the sizing logic and verified price inputs so that architecture choices are checked against cost.
 
 ## 1. Design target
 
@@ -22,6 +22,8 @@ From NFR-SCL-001: 50 schools, 1,500 students and 80 staff each, 250 school days.
 **Row data size.** Roughly 100 bytes per attendance mark plus index overhead, 150 to 200 bytes effective. 375,000 x 200 B is about 75 MB. With sessions, lessons, reviews, audit and notifications (about 400,000 more rows at 250 B) the row data is about 100 MB per school per year, which agrees with NFR-SCL-001. With a three-year live window the steady state is 50 schools x 3 x 100 MB, about 15 GB, plus indexes.
 
 **Alternative considered:** store only absentees (rows for non-present) and derive "present" from the roll. It cuts mark rows by 90 percent. Rejected for R1 to R3 because completeness ("every student has exactly one status", FR-ATT-002) is then a derived claim, not a stored fact, and late roll changes would silently change history. It remains an option if volume grows 10 times ([ADR-0010](../decisions/0010-student-and-enrolment-model.md)).
+
+**Student register rows (ADR-0018).** Per school about 1,500 students, 1,500 enrolment rows per year, a few hundred status events per year and about 1,500 to 3,000 guardian links. That is under 10,000 rows and under 5 MB. It does not change the sizing above. Derived measures are computed views over the marks and add no storage.
 
 ## 3. Throughput
 
@@ -52,11 +54,12 @@ Partitioning of attendance marks is **not** needed below about 100 million rows.
 
 | Step | Trigger | Action |
 |------|---------|--------|
+| 0 | Stage 0 free pilot limits (500 MB database, pausing, no backups) | Move to the Pro plan before any real student record ([ADR-0019](../decisions/0019-staged-hosting.md)) |
 | 1 | Latency high at peak | Increase compute size (Micro, Small, Medium, Large) |
 | 2 | Reads heavy for reports | Add a read replica for report functions (paid add-on, provider page) |
 | 3 | Marks table above 80 million rows | Partition by school group or by year. Or switch to absentees-only storage with a migration |
 | 4 | Single project limits or school contracts demanding isolation | Dedicated project for a large customer (same schema, same migrations). Tenancy stays identical ([ADR-0007](../decisions/0007-tenant-isolation.md)) |
-| 5 | Jurisdiction requires in-country hosting | Move to self-hosted Postgres in the approved data centre. Plan in [ADR-0005](../decisions/0005-tech-stack.md) exit section |
+| 5 | Jurisdiction requires in-country hosting, or cost or latency (Stage 2) | Move to self-hosted Postgres in the approved data centre. Plan in [ADR-0005](../decisions/0005-tech-stack.md) exit section and [hosting-and-costs.md](hosting-and-costs.md) section 6 |
 
 ## 6. Verified price inputs
 
@@ -95,7 +98,11 @@ The Pro plan's fixed monthly fee was not captured in the retrieved extract. **Re
 | Custom domains | 100 per project |
 | Deployments | 30 day retention for non-recent ones, the 100 most recent and the current production one are always kept. Rollback only to retained deployments |
 
-The app is one project with a few hundred files. The free plan is sufficient. The documentation page notes that other Cloudflare products are suggested for large numbers of sites. See [ADR-0005](../decisions/0005-tech-stack.md) for the portability rule.
+The app is one project with a few hundred files. The free plan is sufficient. Cloudflare Pages is the primary static host and Vercel free (Hobby) is only a non-commercial fallback, because its terms limit Hobby to personal or non-commercial use ([hosting-and-costs.md](hosting-and-costs.md) section 3.3). The documentation page notes that other Cloudflare products are suggested for large numbers of sites. See [ADR-0005](../decisions/0005-tech-stack.md) for the portability rule.
+
+### Cloudflare R2 ([pricing](https://developers.cloudflare.com/r2/pricing/))
+
+Free tier per month: 10 GB-month storage, 1 million Class A and 10 million Class B operations, no egress fee (retrieved 2027-01-01, High). Used for the operator's own scheduled dumps ([backup-and-restore.md](../08-operations/backup-and-restore.md)).
 
 ### Other (not verified in this session)
 

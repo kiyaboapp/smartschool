@@ -1,6 +1,6 @@
 # Cost model
 
-**Purpose.** Show what it costs to run SmartSchool per month, per school, in TZS and USD, with every input either **verified from a provider page on the stated date** or **marked as an estimate**. It fulfils NFR-COS-001 and goal G-10 and supports OQ-014. Architecture sizing is in [scalability-and-cost.md](../03-architecture/scalability-and-cost.md). Hosting choice pending: [ADR-0006](../decisions/0006-hosting-and-data-residency.md).
+**Purpose.** Show what it costs to run SmartSchool per month, per school, in TZS and USD, with every input either **verified from a provider page on the stated date** or **marked as an estimate**. It fulfils NFR-COS-001 and goal G-10 and supports OQ-014. Architecture sizing is in [scalability-and-cost.md](../03-architecture/scalability-and-cost.md). Hosting is staged ([ADR-0019](../decisions/0019-staged-hosting.md), [hosting-and-costs.md](../03-architecture/hosting-and-costs.md)). The cross-border gate is [ADR-0006](../decisions/0006-hosting-and-data-residency.md).
 
 **Labels used.** **Verified** = read from the page on the date given. **Estimate** = a planning number with no source. Prices change, so re-read the pages each term (section 8).
 
@@ -33,11 +33,15 @@ Source: [supabase.com/pricing](https://supabase.com/pricing), retrieved 2027-01-
 | Team plan | From USD 599 per month. SOC 2 and ISO 27001 reports, 14-day backups, 28-day logs |
 | Region | Chosen at creation, cannot be changed. No region in Africa ([ADR-0006](../decisions/0006-hosting-and-data-residency.md)) |
 
-**Reading.** The free plan is only for development and test (NFR-AVA-005). Production needs Pro or higher.
+**Reading.** The free plan is only for development, test and the Stage 0 pilot with synthetic data (NFR-AVA-005, [ADR-0019](../decisions/0019-staged-hosting.md)). It has no automatic backups and pauses after a week idle. Any real student record needs Pro or higher.
 
 ### 2.2 Static hosting
 
-Cloudflare Pages free plan: 500 builds per month, 25 MiB per file, 20,000 files per site. Source: [limits page](https://developers.cloudflare.com/pages/platform/limits/), retrieved 2027-01-01, High. Cost **USD 0**. The app is a static bundle of a few hundred files, so the free plan is sufficient.
+Cloudflare Pages free plan: 500 builds per month, 25 MiB per file, 20,000 files per site. Source: [limits page](https://developers.cloudflare.com/pages/platform/limits/), retrieved 2027-01-01, High. Cost **USD 0**. The app is a static bundle of a few hundred files, so the free plan is sufficient. Cloudflare Pages is the primary host. **Vercel Hobby** is USD 0 but its terms limit it to personal or non-commercial use and allow training on Hobby content, so it is a fallback for a non-commercial pilot only ([Terms section 3 and 4](https://vercel.com/legal/terms), retrieved 2027-01-01, High). Commercial terms of Cloudflare's free plan were not read: verify before the first invoice.
+
+### 2.2a Backup copies (Cloudflare R2)
+
+Free tier per month: 10 GB-month storage, 1 million Class A and 10 million Class B operations, no egress fee. Source: [R2 pricing](https://developers.cloudflare.com/r2/pricing/), retrieved 2027-01-01, High. Beyond the free tier Standard storage is USD 0.0185 per GB-month for subscriptions started on or after 2027-01-01. Encrypted database dumps stay in the free tier for the pilot sizes. The cost of copying files is checked before Stage 1.
 
 ### 2.3 Push
 
@@ -84,6 +88,8 @@ A school cap of 500 SMS per month (a **proposal**, stored in `school_settings`, 
 | Taxes (VAT, withholding) | Not researched | L-21 in the legal checklist |
 
 ## 3. Monthly infrastructure cost by scale
+
+**Stage 0 (free pilot, synthetic data only): USD 0 per month** (Supabase Free, Cloudflare Pages Free, R2 free tier), plus the domain (estimate). **The totals in the table below are Stage 1 costs** and start when the first school with real student records goes live. The owner wants "almost everything free for starting", which holds only for Stage 0. The Pro plan (from USD 25 per month) is the price of holding real children's records with backups.
 
 Assumptions (all **estimates** of the architecture, not prices): one production project serves all schools. Pilot: staging and development use free projects with synthetic data. From R2: staging is a second project on Micro compute (USD 10). Compute steps Micro, Small, Medium, Large at about 1, 5, 20, 50 schools are **untested guesses** until the load test ([performance-test-plan.md](../07-quality/performance-test-plan.md)). Disk and file storage use the volumes in [scalability-and-cost.md](../03-architecture/scalability-and-cost.md): row data about 100 MB per school per year and files about 3.2 GB per school per year, three-year live window. The extra disk and file cost at 20 schools (about 2) and 50 schools (about 10) is computed from the verified per-GB prices and those volumes. Everything in the "domain, email, monitoring" column is an estimate.
 

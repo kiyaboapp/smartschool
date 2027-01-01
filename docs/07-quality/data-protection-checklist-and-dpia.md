@@ -18,7 +18,7 @@ Status: **Designed** means the design or the draft schema contains the control. 
 | A6 | Storage limitation | Retention job, archive, pseudonymisation | AT-055, T16 | Yes, provisional periods | | Yes (L-11) |
 | A7 | Security | Tenant isolation, role matrix, audit, secrets, backups | [security-review-checklist.md](security-review-checklist.md) | Yes | | No |
 | A8 | Data subject rights: access, correction, deletion, restriction or objection | Procedure with audit entry | [data-subject-requests.md](../08-operations/data-subject-requests.md), AT-073 | Yes | | Yes (L-13) |
-| A9 | Breach handling and notification | Breach flow and rehearsal | [monitoring-and-incidents.md](../08-operations/monitoring-and-incidents.md) | Yes | | Yes, deadline not verified (L-12) |
+| A9 | Breach handling and notification | Breach flow and rehearsal, internal 72 hour standard | [breach-notification-policy.md](../08-operations/breach-notification-policy.md), [monitoring-and-incidents.md](../08-operations/monitoring-and-incidents.md) | Yes | | Yes, deadline not verified (L-12) |
 | A10 | Cross-border transfer rules | Hosting decision, permit if needed | [ADR-0006](../decisions/0006-hosting-and-data-residency.md) | Decision pending | | Yes (L-07) |
 | A11 | Processors under contract | Processor register and agreements | [privacy-and-data-protection.md](../03-architecture/privacy-and-data-protection.md) section 7 | Yes | | Yes (L-08) |
 | A12 | Accountability: records and review | Audit log, yearly review, this document | [legal-checklist.md](../06-delivery/legal-checklist.md) L-24 | Yes | | No |
@@ -69,7 +69,7 @@ Scored with likelihood (1 low to 5 high) and severity for the person (1 to 5). T
 | DP-5 | Data hosted abroad without the needed permit | All | 3 | 4 | 12 | ADR-0006 gate, synthetic data until decided | Low once gate passes | Lawyer, permit |
 | DP-6 | Staff performance data (missed lessons, explanations) used unfairly or seen too widely | Staff | 3 | 3 | 9 | Role matrix, reasons as categories, head sees approved only, audit | Low to medium | Clear school policy on use of reports |
 | DP-7 | Lost or shared phone exposes cached roll (R2) | Students | 3 | 3 | 9 | Only own streams cached, purge, sign-out wipe, revocation | Medium | Guidance, remote revoke |
-| DP-8 | Breach not detected or notified late | All | 2 | 4 | 8 | Monitoring, incident runbook, rehearsal | Low | Deadline from lawyer |
+| DP-8 | Breach not detected or notified late | All | 2 | 4 | 8 | Monitoring, incident runbook, rehearsal, internal 72 hour policy ([breach-notification-policy.md](../08-operations/breach-notification-policy.md)) | Low | Legal deadline from lawyer |
 | DP-9 | Operator staff misuse of access | All | 2 | 4 | 8 | Grants, audit, key custody, agreement | Low to medium | Background checks, access reviews |
 | DP-10 | A student cannot exercise rights, or wrong correction | Students | 2 | 2 | 4 | Procedure, school is the contact | Low | Test the procedure |
 | DP-11 | Function creep: later features (parent SMS, fees) use data for new purposes | Students, parents | 2 | 3 | 6 | Roadmap requires new DPIA and lawyer review (OQ-015) | Low | Review before each new purpose |

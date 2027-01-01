@@ -7,6 +7,7 @@ How the product is run once schools use it: what it costs, how it is backed up a
 | [cost-model.md](cost-model.md) | Monthly cost per school and at scale, TZS and USD, with verified and estimated inputs, SMS gateways, break-even |
 | [backup-and-restore.md](backup-and-restore.md) | What is backed up, retention, restore drill each term, files, exit copy |
 | [monitoring-and-incidents.md](monitoring-and-incidents.md) | What is watched, alerts, severity, incident steps, breach response and notification (deadline to verify) |
+| [breach-notification-policy.md](breach-notification-policy.md) | Internal 72 hour breach policy, roles, procedure, templates, evidence log (legal deadline not verified) |
 | [runbook.md](runbook.md) | The ten most likely support problems with steps, plus routine tasks |
 | [data-subject-requests.md](data-subject-requests.md) | Procedure for access, correction, deletion, restriction |
 | [school-lifecycle.md](school-lifecycle.md) | Onboarding a school, term and year rollover, leavers, offboarding and export |
@@ -33,7 +34,7 @@ Related: [environments and CI](../06-delivery/environments-and-ci.md), [training
 | First-line support (resets, roles, wrong class) | School's `school_admin`, using the runbook |
 | Second-line support, defects | Lead developer |
 | Incident command | Lead developer, with the product owner informed at once for any security or privacy incident |
-| Breach notification decision | Product owner with the lawyer |
+| Breach notification decision | Product owner with the lawyer ([breach-notification-policy.md](breach-notification-policy.md)) |
 | Backup and restore drill | Lead developer, verified by the product owner |
 | Cost review | Product owner, each term |
 | Term rollover support | School's `school_admin`, operator on call |

@@ -13,7 +13,7 @@ How a request about a person's own data is received, checked, carried out and re
 | The operator (processor) | Carries out the technical steps on the school's written instruction, and helps with the answer |
 | The lawyer | Advises on refusals, deadlines and unclear cases |
 
-A request sent to the operator directly is passed to the school within 2 working days, unless the person is a staff member of the operator or the law says otherwise (lawyer).
+The operator is SmartSchool ([ADR-0021](../decisions/0021-operator-and-processor-roles.md), roles to confirm). A personal data breach that affects a request or a person follows [breach-notification-policy.md](breach-notification-policy.md) (school told within 24 hours, notice within 72 hours, internal standard). A request sent to the operator directly is passed to the school within 2 working days, unless the person is a staff member of the operator or the law says otherwise (lawyer).
 
 ## 2. Request types
 
