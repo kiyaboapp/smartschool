@@ -499,7 +499,7 @@ create table public.students (
   last_name        text not null check (char_length(btrim(last_name)) between 1 and 60),
   full_name        text generated always as (
                      btrim(first_name) || case when middle_name is null then '' else ' ' || btrim(middle_name) end || ' ' || btrim(last_name)
-                   ) stored,
+                   ) stored not null,
   sex              public.sex_code not null,
   date_of_birth    date,                                                      -- optional, off by default
   -- The current state. Users cannot write it (no column privilege): the trigger on student_status_events does,
