@@ -1,6 +1,6 @@
 # Documentation index
 
-This index lists every file of the planned documentation tree. **Done** files are linked. **Planned** files are shown as plain paths because they do not exist yet. Each planned file is created in a later pass, and its row switches to a link when it exists.
+This index lists every file of the documentation tree. All files are **Done** and linked. The section notes name files that the first plan proposed and that were merged into others.
 
 Start with the [source review](00-source-review.md), then the [requirements](02-requirements/README.md). The [root README](../README.md) has the reading order.
 
@@ -21,7 +21,7 @@ Path names are relative to `docs/`.
 | [01-vision-and-scope/personas.md](01-vision-and-scope/personas.md) | Done | Who uses it, by role. |
 | [01-vision-and-scope/tanzania-context.md](01-vision-and-scope/tanzania-context.md) | Done | Education structure, devices, SMS and mobile money, PDPA 2022, hosting. Sources and confidence levels. |
 | [01-vision-and-scope/assumptions.md](01-vision-and-scope/assumptions.md) | Done | AS-01 to AS-16. |
-| [01-vision-and-scope/open-questions.md](01-vision-and-scope/open-questions.md) | Done | OQ-001 to OQ-033 with recommended defaults. |
+| [01-vision-and-scope/open-questions.md](01-vision-and-scope/open-questions.md) | Done | OQ-001 to OQ-043 with recommended defaults. |
 | [01-vision-and-scope/glossary.md](01-vision-and-scope/glossary.md) | Done | English, Swahili, definition. |
 
 ## 02 Requirements
@@ -152,7 +152,12 @@ The first plan named `monitoring-and-alerting.md`, `incident-response.md`, `supp
 
 | File | Status | Purpose |
 |------|--------|---------|
-| `09-roadmap/README.md` | Planned | Releases R1 to R3, gates, later ideas, sunset. |
+| [09-roadmap/README.md](09-roadmap/README.md) | Done | Releases R1 to R3, gates, order of the R3 candidates, later ideas, sunset and exit. |
+| [09-roadmap/textbooks.md](09-roadmap/textbooks.md) | Done | Unambiguous shortfall formula with inputs, rounding and worked examples, ER sketch, screens, estimate. |
+| [09-roadmap/student-register-and-parent-sms.md](09-roadmap/student-register-and-parent-sms.md) | Done | Guardian data, consent, parent SMS design, cost, legal gate. |
+| [09-roadmap/exams-and-necta-analysis.md](09-roadmap/exams-and-necta-analysis.md) | Done | Exam and marks model, grading scheme as data, analysis outputs, unverified NECTA rules. |
+| [09-roadmap/fees-and-mobile-money.md](09-roadmap/fees-and-mobile-money.md) | Done | Fee ledger first, reconciliation, integrated collection outline, regulatory gates. |
+| [09-roadmap/commercial-model-and-go-to-market.md](09-roadmap/commercial-model-and-go-to-market.md) | Done | Assumptions, pricing scenarios, free pilot term, sensitivity, go-to-market. |
 
 ## Decisions (ADRs)
 
@@ -175,10 +180,12 @@ The first plan named `monitoring-and-alerting.md`, `incident-response.md`, `supp
 | [decisions/0013-notification-channels.md](decisions/0013-notification-channels.md) | Done | In-app, push, optional SMS, quiet hours, evening report. |
 | [decisions/0014-time-zone-handling.md](decisions/0014-time-zone-handling.md) | Done | Africa/Dar_es_Salaam, UTC+3, no DST, server decides today. |
 | [decisions/0015-soft-delete-and-audit.md](decisions/0015-soft-delete-and-audit.md) | Done | Versions, soft delete, append-only audit log. |
+| [decisions/0016-review-authority-and-matrix-rules.md](decisions/0016-review-authority-and-matrix-rules.md) | Done | Matrix follows the approval chains, exceptions listed, 7 day support grant. |
+| [decisions/0017-smartschool-never-holds-money.md](decisions/0017-smartschool-never-holds-money.md) | Done | Fee ledger only, licensed partner for any collection. |
 
 ## Counts
 
-102 of 103 files are done. The only planned file is `09-roadmap/README.md`. Update this table when a planned file is created.
+All 110 files of the tree are done and indexed above, plus this index (111 files under `docs/`: 110 indexed rows and `docs/README.md` itself). Add a row here whenever a file is added.
 
 ## ID schemes
 

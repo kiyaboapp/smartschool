@@ -46,8 +46,8 @@ The **Source** column links each requirement to the source SRS ID. The source ma
 | FR-SCH-001 | `platform_admin` creates a school and invites its first `school_admin`. | M | R1 | A1 |
 | FR-SCH-002 | School profile: name, school registration number, ownership (government, private, faith-based), levels offered (O-level, A-level), region, district, timezone (default Africa/Dar_es_Salaam), language default, logo. Country is fixed to Tanzania in R1 to R3. | M | R1 | A1 |
 | FR-SCH-003 | Tenant isolation: a user of school A can never read or write school B data, enforced in the database. | M | R1 | acceptance test 1 |
-| FR-SCH-004 | On termination a school can export all its data in open formats (CSV and PDF) and request deletion. Backups age out within 35 days. | S | R2 | new |
-| FR-SCH-005 | `platform_admin` has no access to school content. Support access is a time-boxed grant issued by the school's `school_admin`, read-only by default, and logged. | S | R2 | new |
+| FR-SCH-004 | On termination a school can export all its data in open formats (CSV and PDF) and request deletion. A deletion request needs a second confirmation by `head_teacher` (OQ-030). Backups age out within 35 days. | S | R2 | new |
+| FR-SCH-005 | `platform_admin` has no access to school content. Support access is a time-boxed grant issued by the school's `school_admin`, read-only by default, lasts at most 7 days (renewable by a new grant) and is logged. | S | R2 | new |
 | FR-SCH-006 | School status (pilot, active, suspended, archived) controls sign-in for the whole school. | S | R2 | new |
 
 ## USR: Users, roles, delegation
@@ -210,7 +210,7 @@ The **Source** column links each requirement to the source SRS ID. The source ma
 | ID | Requirement | Pri | Rel | Source |
 |----|-------------|-----|-----|--------|
 | FR-BOK-001 | `storekeeper` records textbook stock: title, author, subject, form, quantity in good condition, quantity damaged or lost. | S | R3 | v7 addendum |
-| FR-BOK-002 | Ratio and shortfall per subject and form: required = ceil(enrolled students / target students per book); shortfall = max(0, required minus usable books). The target is a school setting (default 1). | S | R3 | v7 addendum |
+| FR-BOK-002 | Ratio and shortfall per subject and form: required = ceil(enrolled students / target students per book); shortfall = max(0, required minus usable books), where usable books is the quantity in good condition of FR-BOK-001. The target is a school setting (default 1 student per book). Inputs, rounding and examples: [textbooks.md](../09-roadmap/textbooks.md). | S | R3 | v7 addendum |
 
 ## PRV: Privacy and data protection
 

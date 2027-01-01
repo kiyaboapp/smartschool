@@ -11,7 +11,7 @@ How the plan becomes a working product at a pilot school: how the work is organi
 | [training-and-onboarding.md](training-and-onboarding.md) | Training per role, guides, support hours, measures |
 | [legal-checklist.md](legal-checklist.md) | PDPC registration, cross-border permit, processing agreement, notices. Each item with status and the lawyer question |
 
-Related sections: [quality](../07-quality/README.md) (tests, risks, security review) and [operations](../08-operations/README.md) (cost, backup, incidents, school lifecycle). The release contents (R1 to R3) are defined in the roadmap, a later pass of this documentation (`docs/09-roadmap`).
+Related sections: [quality](../07-quality/README.md) (tests, risks, security review) and [operations](../08-operations/README.md) (cost, backup, incidents, school lifecycle). The release contents (R1 to R3) are defined in the [roadmap](../09-roadmap/README.md).
 
 ## The delivery plan in one picture
 

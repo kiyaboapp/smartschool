@@ -21,6 +21,8 @@ Each record states the context, the decision, its consequences and the alternati
 | [0013](0013-notification-channels.md) | Notification channels and scheduling | Accepted | In-app, push, optional SMS, quiet hours, evening report |
 | [0014](0014-time-zone-handling.md) | Time zone and school-day handling | Accepted | Africa/Dar_es_Salaam, EAT UTC+3, no DST, server "today" |
 | [0015](0015-soft-delete-and-audit.md) | Soft delete, record versions and the audit log | Accepted | Versions, append-only audit, identifiers only |
+| [0016](0016-review-authority-and-matrix-rules.md) | Review authority follows the approval chains | Accepted | Matrix exceptions, chief as author, head override, 7 day support grant |
+| [0017](0017-smartschool-never-holds-money.md) | SmartSchool never holds or moves money | Accepted (applies if fees are built) | Fee ledger, licensed partner, no settlement |
 
 ## Topic to record
 
@@ -35,6 +37,8 @@ Each record states the context, the decision, its consequences and the alternati
 | What does "archive" mean? | ADR-0011 |
 | Which time is "today"? | ADR-0014 |
 | Who can delete what? | ADR-0015, ADR-0011 |
+| Why does the matrix list the chief and the head as they do? | ADR-0016 |
+| Will the product handle school fees or money? | ADR-0017 |
 
 ## Status meanings
 

@@ -71,7 +71,7 @@ ID scheme: `BR-NNN`. A business rule is a constraint or policy the system enforc
 
 | ID | Rule | Enforcement |
 |----|------|-------------|
-| BR-036 | Required books = ceil(enrolled students / target students per book). Shortfall = max(0, required minus usable). Usable = quantity minus damaged or lost. Target default is 1 student per book. A configured "1:4" means 4 students per book. | Formula |
+| BR-036 | Required books = ceil(enrolled students / target students per book). Shortfall = max(0, required minus usable). Usable = the quantity in good condition (FR-BOK-001). Damaged or lost copies are kept in a separate count and are never part of usable, so nothing is subtracted twice. Calculated per subject and form. Target default is 1 student per book. A configured "1:4" means 4 students per book. | Formula |
 
 ## Accounts
 

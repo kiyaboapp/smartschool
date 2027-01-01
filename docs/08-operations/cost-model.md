@@ -123,7 +123,7 @@ Break-even per school per month = infrastructure cost divided by the number of s
 | 20 | 5.1 | 15.1 USD, TZS 42,000 | 30.1 USD, TZS 84,000 | 55.1 USD, TZS 154,000 |
 | 50 | 3.3 | 13.3 USD, TZS 37,000 | 28.3 USD, TZS 79,000 | 53.3 USD, TZS 149,000 |
 
-Reading: at 1 school (the pilot) the fixed infrastructure is the main part, and at 20 or 50 schools support time is the main part. The break-even moves with the support hours more than with the provider plan. **Pricing is not decided** (OQ-014). Do not read a price from this table. The commercial scenarios are in the roadmap (later pass).
+Reading: at 1 school (the pilot) the fixed infrastructure is the main part, and at 20 or 50 schools support time is the main part. The break-even moves with the support hours more than with the provider plan. **Pricing is not decided** (OQ-014). Do not read a price from this table. The commercial scenarios are in [commercial-model-and-go-to-market.md](../09-roadmap/commercial-model-and-go-to-market.md).
 
 ## 6. One-time and yearly costs
 

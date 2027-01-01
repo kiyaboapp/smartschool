@@ -124,7 +124,9 @@ Result of the last run: 44 tables in the SQL, 44 in the dictionary, 44 defined i
 | Cover teachers and swaps | OQ-028, FR-ORG-009 |
 | Class teacher creating students | OQ-029 |
 | Report functions (teaching report, topic coverage, period status, evening report content) are not in the draft, only their inputs are. The period display status of [state-machines.md](../02-requirements/state-machines.md) section 6 is derived in queries to be written with the report design | [reports-and-pdf.md](../03-architecture/reports-and-pdf.md) |
-| Textbook module (release R3) has no tables yet | FR-TXT requirements, roadmap |
+| Textbook module (release R3) has no tables yet | FR-BOK-001, FR-BOK-002, [textbooks.md](../09-roadmap/textbooks.md) |
+| Second confirmation by `head_teacher` for school deletion (FR-SCH-004) has no column or function yet. The 7 day limit of a support grant is already in the schema | OQ-030, R2 migration |
+| Not-yet-modelled items of the matrix: `school_settings` columns (OQ-032), access export (FR-PRV-003), allowed school status transitions | OQ-032, R1 and R2 migrations |
 | Audit hash chain (R2 could) | [audit-and-logging.md](../03-architecture/audit-and-logging.md) section 1 rule 6 |
 | Scheduler for partitions, receipts (30 days), tokens (60 days), archive | [retention-and-archive.md](retention-and-archive.md) |
 | Offline sync columns beyond `updated_at` and `submission_no` (tombstone feed, base revision) | [offline-first-and-sync.md](../03-architecture/offline-first-and-sync.md), R2 |
