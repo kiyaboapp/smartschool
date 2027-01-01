@@ -11,6 +11,7 @@
 -- The whole file is one transaction, so nothing is left behind. Helper objects live in schema "tests".
 -- Fixtures: school A (staff in all eleven roles, 3 streams, 9 students, 8 timetable slots) and school B
 -- (3 staff, 1 stream, 2 students), plus a platform admin and a supporter.
+-- T21 adds stream D of school A (six students, 40 approved days of marks) and one flagged student in school B.
 -- =============================================================================
 
 -- =============================================================================
@@ -208,8 +209,14 @@ end $$;
 create function tests.mk_student(p_school text, p_key text, p_name text, p_sex public.sex_code, p_stream text, p_year text) returns void language plpgsql as $$
 declare s uuid;
 begin
-  insert into public.students (school_id, admission_no, full_name, sex) values (tests.id(p_school), p_key, p_name, p_sex) returning id into s;
+  insert into public.students (school_id, admission_no, first_name, middle_name, last_name, sex)
+  values (tests.id(p_school), p_key, split_part(p_name, ' ', 1),
+          case when array_length(string_to_array(p_name, ' '), 1) > 2 then split_part(p_name, ' ', 2) end,
+          (string_to_array(p_name, ' '))[array_length(string_to_array(p_name, ' '), 1)], p_sex) returning id into s;
   perform tests.keep(p_key, s);
+  insert into public.student_status_events (school_id, student_id, kind, effective_on, recorded_by_membership_id)
+  values (tests.id(p_school), s, 'admission', (now() at time zone 'Africa/Dar_es_Salaam')::date - 60,
+          tests.id(case when p_school = 'school_a' then 'm_admin_a' else 'm_admin_b' end));
   insert into public.enrolments (school_id, student_id, stream_id, academic_year_id, valid_from)
   values (tests.id(p_school), s, tests.id(p_stream), tests.id(p_year), (now() at time zone 'Africa/Dar_es_Salaam')::date - 60);
 end $$;
@@ -379,7 +386,7 @@ select tests.is_true('T1.14 authenticated can execute exactly the allow-listed h
   (select array_agg(p.proname::text order by p.proname) from pg_proc p
     where p.pronamespace = 'private'::regnamespace and has_function_privilege('authenticated', p.oid, 'execute'))
   = (select array_agg(x order by x) from unnest(array['my_school_ids','readable_school_ids','my_membership','has_role','has_any_role','is_on_duty',
-      'is_platform_admin','aal_is2','my_stream_ids','is_class_teacher_of','student_in_my_streams','can_read_document',
+      'is_platform_admin','aal_is2','my_stream_ids','is_class_teacher_of','student_in_my_streams','student_in_my_class','can_read_document',
       'document_visible','has_support_grant','mode_allows_entry','my_school_today','can_review_now','is_discipline_master',
       'can_read_teaching_object','can_upload_teaching_object','is_my_tmp_object','is_my_export_object']) x));
 select tests.is_true('T1.15 helpers that take any school id without checking the caller are closed (finding 5)',
@@ -435,7 +442,7 @@ select tests.err('T2.4 admin A cannot insert a stream into school B',
   format($q$insert into public.streams (school_id, level_id, academic_year_id, name) values (%L, gen_random_uuid(), %L, 'Z')$q$, tests.id('school_b'), tests.id('year_b')),
   'row-level security');
 select tests.err('T2.5 admin A cannot insert a student with the school B id',
-  format($q$insert into public.students (school_id, admission_no, full_name, sex) values (%L, 'X-1', 'Intruder Test', 'M')$q$, tests.id('school_b')),
+  format($q$insert into public.students (school_id, admission_no, first_name, last_name, sex) values (%L, 'X-1', 'Intruder', 'Test', 'M')$q$, tests.id('school_b')),
   'row-level security');
 select tests.affected('T2.6 admin A cannot update a row of school B', format($q$update public.holidays set name = 'hacked' where school_id = %L$q$, tests.id('school_b')), 0);
 select tests.err('T2.7 admin A cannot move an own row to school B',
@@ -1576,5 +1583,305 @@ select tests.act('deputy_a');
 select tests.jfield('T20.12 once the chief has declared unavailability the deputy head confirms', format($q$select public.followup_act(%L, %L, 'confirm')$q$, gen_random_uuid(), tests.id('fu3')), 'state', 'compensated');
 reset role;
 delete from public.delegations;
+
+-- =============================================================================
+-- T21. Student entity (ADR-0018): status events, guardians, derived measures, thresholds per school
+-- =============================================================================
+-- Fixtures (owner): stream D of school A with a class teacher and six students, 40 approved school days with marks built
+-- to trigger one rule each, and one flagged student in school B. Expected flags under the default thresholds:
+--   D-01 four unexcused days in a row (consecutive, and the trend drops 20 points), D-02 always present, D-03 absent on every Monday (pattern),
+--   D-04 ten excused days (low rate, only when excused days count), D-05 sick on six of the last eighteen days (trend).
+reset role;
+create function tests.dids() returns uuid[] language sql stable as $$ select array_agg(id) from tests.ids where name like 'D-%' $$;
+do $$
+declare sa uuid := tests.id('school_a'); sb uuid := tests.id('school_b'); f2 uuid; pid uuid; k int; a text; sess uuid; st text;
+begin
+  select id into f2 from public.levels where school_id = sa and code = 'F2';
+  insert into public.streams (school_id, level_id, academic_year_id, name) values (sa, f2, tests.id('year_a'), 'D') returning id into pid;
+  perform tests.keep('str_a4', pid);
+  perform tests.mk_user('ct_a4');
+  perform tests.mk_role('school_a', 'ct_a4', 'class_teacher', 'str_a4');
+  perform tests.mk_student('school_a', 'D-01', 'Dina Mosha', 'F', 'str_a4', 'year_a');
+  perform tests.mk_student('school_a', 'D-02', 'Emmanuel Lyimo', 'M', 'str_a4', 'year_a');
+  perform tests.mk_student('school_a', 'D-03', 'Fatuma Hassan Juma', 'F', 'str_a4', 'year_a');
+  perform tests.mk_student('school_a', 'D-04', 'George Kimaro', 'M', 'str_a4', 'year_a');
+  perform tests.mk_student('school_a', 'D-05', 'Halima Rajabu', 'F', 'str_a4', 'year_a');
+  perform tests.mk_student('school_a', 'D-06', 'Ibrahim Mwakyusa', 'M', 'str_a4', 'year_a');
+  for k in 0..39 loop
+    insert into public.attendance_sessions (school_id, stream_id, day, status, revision_no, approved_revision_no, entered_by_membership_id, submitted_at, approved_at)
+    values (sa, pid, tests.d(k), 'approved', 1, 1, tests.id('m_ct_a4'), now(), now()) returning id into sess;
+    foreach a in array array['D-01','D-02','D-03','D-04','D-05'] loop
+      st := case a
+        when 'D-01' then case when k < 4 then 'truant' else 'present' end
+        when 'D-03' then case when extract(isodow from tests.d(k)) = 1 then 'truant' else 'present' end
+        when 'D-04' then case when k >= 30 then 'permitted' else 'present' end
+        when 'D-05' then case when k < 18 and k % 3 = 2 then 'sick' else 'present' end
+        else 'present' end;
+      insert into public.attendance_marks (school_id, session_id, revision_no, student_id, status) values (sa, sess, 1, tests.id(a), st::public.attendance_status);
+    end loop;
+  end loop;
+  -- school B: one student absent on the four latest days
+  for k in 0..3 loop
+    insert into public.attendance_sessions (school_id, stream_id, day, status, revision_no, approved_revision_no, entered_by_membership_id, submitted_at, approved_at)
+    values (sb, tests.id('str_b1'), tests.d(k), 'approved', 1, 1, tests.id('m_admin_b'), now(), now()) returning id into sess;
+    insert into public.attendance_marks (school_id, session_id, revision_no, student_id, status)
+    values (sb, sess, 1, tests.id('B1-01'), 'truant'), (sb, sess, 1, tests.id('B1-02'), 'present');
+  end loop;
+  -- guardians: G1 of D-01, G2 of A1-03, G3 of D-06, GB of B1-01
+  insert into public.guardians (school_id, full_name, phone_e164) values (sa, 'Mama Dina', '+255700000001') returning id into pid; perform tests.keep('g1', pid);
+  insert into public.guardians (school_id, full_name, phone_e164) values (sa, 'Baba Asha', '+255700000002') returning id into pid; perform tests.keep('g2', pid);
+  insert into public.guardians (school_id, full_name, phone_e164) values (sa, 'Mama Ibrahim', '+255700000003') returning id into pid; perform tests.keep('g3', pid);
+  insert into public.guardians (school_id, full_name, phone_e164) values (sb, 'Baba Juma', '+255700000004') returning id into pid; perform tests.keep('gb', pid);
+  insert into public.student_guardians (school_id, student_id, guardian_id, relationship, is_primary, consent_ref, consent_on) values
+    (sa, tests.id('D-01'), tests.id('g1'), 'mother', true, 'FORM-2027-014', tests.today() - 30),
+    (sa, tests.id('A1-03'), tests.id('g2'), 'father', true, null, null),
+    (sa, tests.id('D-06'), tests.id('g3'), 'mother', true, 'FORM-2027-020', tests.today() - 30),
+    (sb, tests.id('B1-01'), tests.id('gb'), 'father', true, null, null);
+  insert into public.student_flag_dismissals (school_id, student_id, dismissed_on, reason, dismissed_by_membership_id)
+  values (sb, tests.id('B1-01'), tests.today(), 'Parent visited the school today', tests.id('m_admin_b'));
+end $$;
+select tests.pass('T21.0 fixtures built: stream D, 6 students, 40 approved days of marks, guardians, a flagged student in school B');
+
+-- Structure
+select tests.is_true('T21.1 the full name is generated from the name parts (first, optional middle, last)',
+  (select full_name = 'Fatuma Hassan Juma' and middle_name = 'Hassan' from public.students where id = tests.id('D-03'))
+  and (select full_name = 'Dina Mosha' and middle_name is null from public.students where id = tests.id('D-01')));
+select tests.err('T21.2 a student cannot be created as already transferred', format($q$insert into public.students (school_id, admission_no, first_name, last_name, sex, status) values (%L, 'Z-1', 'Zed', 'Zuri', 'M', 'transferred')$q$, tests.id('school_a')), 'new_student_must_be_active');
+select tests.err('T21.3 a student without a first event cannot be committed',
+  format($q$do $d$ begin insert into public.students (school_id, admission_no, first_name, last_name, sex) values (%L, 'Z-2', 'Zed', 'Zuri', 'M'); set constraints students_need_first_event immediate; end $d$$q$, tests.id('school_a')), 'student_without_first_event');
+select tests.is_true('T21.4 the settings row of every school exists, created with the school',
+  (select count(*) from public.student_measure_settings) = (select count(*) from public.schools));
+select tests.is_true('T21.5 punctuality is not measured: the student attendance status has no late value (decision in derived-student-measures.md)',
+  (select array_agg(e.enumlabel::text order by e.enumsortorder) from pg_enum e where e.enumtypid = 'public.attendance_status'::regtype) = array['present','truant','permitted','sick']);
+select tests.is_true('T21.6 derived data is computed, not stored: no materialized view and no measure column in a base table',
+  not exists (select 1 from pg_matviews)
+  and not exists (select 1 from information_schema.columns c join information_schema.tables t using (table_schema, table_name)
+                  where c.table_schema = 'public' and t.table_type = 'BASE TABLE'
+                    and c.column_name ~ '(attendance_rate|at_risk|streak|_flag$|rate_pct)' and c.table_name <> 'student_measure_settings'));
+select tests.is_true('T21.7 thresholds are read from the settings table, not typed in the views',
+  pg_get_viewdef('public.student_attendance_signals'::regclass) like '%consecutive_absence_days%'
+  and pg_get_viewdef('public.student_attendance_signals'::regclass) like '%pattern_share_pct%'
+  and pg_get_viewdef('public.student_attendance_signals'::regclass) like '%trend_drop_points%'
+  and pg_get_viewdef('public.student_at_risk'::regclass) like '%rate_floor_pct%'
+  and pg_get_viewdef('public.student_term_attendance'::regclass) like '%rate_excludes_excused%');
+
+-- Who reads students: the class teacher sees only the own stream
+select tests.act('ct_a4');
+select tests.rows('T21.8 the class teacher of stream D reads the five students of stream D and the sixth', $q$select 1 from public.students where admission_no like 'D-%'$q$, 6);
+select tests.rows('T21.9 and no student of another stream', $q$select 1 from public.students where admission_no not like 'D-%'$q$, 0);
+select tests.act('ct_a1');
+select tests.rows('T21.10 the class teacher of stream A reads none of stream D', $q$select 1 from public.students where admission_no like 'D-%'$q$, 0);
+select tests.act('st_a2');
+select tests.rows('T21.11 a subject teacher reads no student of a stream where they do not teach', $q$select 1 from public.students where admission_no like 'D-%'$q$, 0);
+
+-- Guardians: role restricted
+select tests.act('admin_a', 'aal2');
+select tests.rows('T21.12 the school admin reads the three guardians of school A', 'select 1 from public.guardians', 3);
+select tests.act('senior_a');
+select tests.rows('T21.13 a discipline master reads guardian contact (follow-up of absent students)', 'select 1 from public.guardians', 3);
+select tests.act('ct_a4');
+select tests.rows('T21.14 the class teacher reads the guardians of the own students only', 'select 1 from public.guardians', 2);
+select tests.rows('T21.14b and the links of the own students only', 'select 1 from public.student_guardians', 2);
+select tests.act('ct_a1');
+select tests.is_true('T21.15 another class teacher reads only the guardian of the own stream', (select array_agg(full_name) = array['Baba Asha'] from public.guardians));
+select tests.act('st_a1');
+select tests.rows('T21.16 a subject teacher reads no guardian even in the stream they teach', 'select 1 from public.guardians', 0);
+select tests.rows('T21.16b nor the guardian links', 'select 1 from public.student_guardians', 0);
+select tests.act('chief_a');
+select tests.rows('T21.17 the chief academic master reads no guardian contact', 'select 1 from public.guardians', 0);
+select tests.act('plain_a');
+select tests.rows('T21.18 the storekeeper reads no guardian contact', 'select 1 from public.guardians', 0);
+select tests.act('ct_a4');
+select tests.err('T21.19 a class teacher cannot add a guardian', format($q$insert into public.guardians (school_id, full_name, phone_e164) values (%L, 'Mama Mpya', '+255700000009')$q$, tests.id('school_a')), 'row-level security');
+select tests.affected('T21.20 nor change a phone number', $q$update public.guardians set phone_e164 = '+255700000099'$q$, 0);
+select tests.act('admin_a', 'aal2');
+select tests.err('T21.21 a malformed phone number is refused (BR-037)', format($q$insert into public.guardians (school_id, full_name, phone_e164) values (%L, 'Mama Bad', '0700000000')$q$, tests.id('school_a')), 'violates check constraint');
+select tests.err('T21.22 a student has one primary guardian at a time',
+  format($q$insert into public.student_guardians (school_id, student_id, guardian_id, relationship, is_primary) values (%L, %L, %L, 'father', true)$q$, tests.id('school_a'), tests.id('D-01'), tests.id('g2')), 'duplicate key');
+select tests.err('T21.23 a consent reference needs its date',
+  format($q$insert into public.student_guardians (school_id, student_id, guardian_id, relationship, consent_ref) values (%L, %L, %L, 'father', 'FORM-1')$q$, tests.id('school_a'), tests.id('D-02'), tests.id('g2')), 'violates check constraint');
+select tests.err('T21.24 a guardian of school B cannot be linked to a student of school A (composite key)',
+  format($q$insert into public.student_guardians (school_id, student_id, guardian_id, relationship) values (%L, %L, %L, 'father')$q$, tests.id('school_a'), tests.id('D-02'), tests.id('gb')), 'violates foreign key');
+select tests.err('T21.25 a guardian cannot be deleted by a user', 'delete from public.guardians', 'permission denied');
+
+-- Status events: state machine, enrolment, audit
+select tests.ok('T21.26 admission history: the school admin records a promotion of an active student',
+  format($q$insert into public.student_status_events (school_id, student_id, kind, effective_on, recorded_by_membership_id) values (%L, %L, 'promoted', %L, %L)$q$,
+         tests.id('school_a'), tests.id('D-06'), tests.today(), tests.id('m_admin_a')));
+select tests.err('T21.27 a readmission of a student who never left is illegal',
+  format($q$insert into public.student_status_events (school_id, student_id, kind, effective_on, recorded_by_membership_id) values (%L, %L, 'readmitted', %L, %L)$q$,
+         tests.id('school_a'), tests.id('D-06'), tests.today(), tests.id('m_admin_a')), 'illegal_transition');
+select tests.err('T21.28 a second admission is illegal',
+  format($q$insert into public.student_status_events (school_id, student_id, kind, effective_on, recorded_by_membership_id) values (%L, %L, 'admission', %L, %L)$q$,
+         tests.id('school_a'), tests.id('D-06'), tests.today(), tests.id('m_admin_a')), 'illegal_transition');
+select tests.err('T21.29 an event dated in the future is refused',
+  format($q$insert into public.student_status_events (school_id, student_id, kind, effective_on, recorded_by_membership_id) values (%L, %L, 'transfer_out', %L, %L)$q$,
+         tests.id('school_a'), tests.id('D-06'), tests.today() + 3, tests.id('m_admin_a')), 'future_event');
+select tests.err('T21.30 an event dated before the last one is refused',
+  format($q$insert into public.student_status_events (school_id, student_id, kind, effective_on, recorded_by_membership_id) values (%L, %L, 'repeated', %L, %L)$q$,
+         tests.id('school_a'), tests.id('D-06'), tests.today() - 5, tests.id('m_admin_a')), 'event_out_of_order');
+select tests.ok('T21.31 a transfer out records the other school by name only',
+  format($q$insert into public.student_status_events (school_id, student_id, kind, effective_on, other_school_name, reason, recorded_by_membership_id) values (%L, %L, 'transfer_out', %L, 'Tumaini Secondary', 'Family moved to Arusha', %L)$q$,
+         tests.id('school_a'), tests.id('D-06'), tests.today(), tests.id('m_admin_a')));
+select tests.is_true('T21.32 the student is now transferred and the enrolment ended on the event date',
+  (select status = 'transferred' from public.students where id = tests.id('D-06'))
+  and (select valid_to = tests.today() from public.enrolments where student_id = tests.id('D-06')));
+select tests.err('T21.33 a transferred student cannot be promoted',
+  format($q$insert into public.student_status_events (school_id, student_id, kind, effective_on, recorded_by_membership_id) values (%L, %L, 'promoted', %L, %L)$q$,
+         tests.id('school_a'), tests.id('D-06'), tests.today(), tests.id('m_admin_a')), 'illegal_transition');
+select tests.act('ct_a4');
+select tests.is_true('T21.34 once the student left the roll the class teacher no longer reads that guardian',
+  (select array_agg(full_name order by full_name) = array['Mama Dina'] from public.guardians));
+select tests.act('admin_a', 'aal2');
+select tests.err('T21.35 a reason is required for a discontinuation',
+  format($q$insert into public.student_status_events (school_id, student_id, kind, effective_on, recorded_by_membership_id) values (%L, %L, 'readmitted', %L, %L), (%L, %L, 'discontinued', %L, %L)$q$,
+         tests.id('school_a'), tests.id('D-06'), tests.today(), tests.id('m_admin_a'), tests.id('school_a'), tests.id('D-06'), tests.today(), tests.id('m_admin_a')), 'reason_required');
+select tests.is_true('T21.35b the failed statement left the student as it was', (select status = 'transferred' from public.students where id = tests.id('D-06')));
+select tests.ok('T21.36 a transferred student can be readmitted, and the history keeps both events',
+  format($q$insert into public.student_status_events (school_id, student_id, kind, effective_on, recorded_by_membership_id) values (%L, %L, 'readmitted', %L, %L)$q$,
+         tests.id('school_a'), tests.id('D-06'), tests.today(), tests.id('m_admin_a')));
+select tests.ok('T21.36b readmission does not reopen the roll by itself: the school admin enrols the student again (reason readmission)',
+  format($q$insert into public.enrolments (school_id, student_id, stream_id, academic_year_id, valid_from, reason) values (%L, %L, %L, %L, %L, 'readmission')$q$,
+         tests.id('school_a'), tests.id('D-06'), tests.id('str_a4'), tests.id('year_a'), tests.today()));
+select tests.rows('T21.37 the history of the student has admission, promotion, transfer out and readmission', format($q$select 1 from public.student_status_events where student_id = %L$q$, tests.id('D-06')), 4);
+select tests.err('T21.38 events cannot be edited', $q$update public.student_status_events set reason = 'changed'$q$, 'permission denied');
+select tests.err('T21.39 events cannot be deleted', 'delete from public.student_status_events', 'permission denied');
+select tests.err('T21.40 the status of a student cannot be written directly', $q$update public.students set status = 'graduated'$q$, 'permission denied');
+select tests.err('T21.41 the generated full name cannot be written', $q$update public.students set full_name = 'Someone Else'$q$, 'can only be updated to default');
+select tests.act('ct_a4');
+select tests.err('T21.42 a class teacher cannot record a status event',
+  format($q$insert into public.student_status_events (school_id, student_id, kind, effective_on, recorded_by_membership_id) values (%L, %L, 'repeated', %L, %L)$q$,
+         tests.id('school_a'), tests.id('D-02'), tests.today(), tests.id('m_ct_a4')), 'row-level security');
+select tests.rows('T21.43 but reads the history of the own students', format($q$select 1 from public.student_status_events where student_id = %L$q$, tests.id('D-06')), 4);
+select tests.act('st_a1');
+select tests.rows('T21.44 a subject teacher reads no status history', 'select 1 from public.student_status_events', 0);
+select tests.act('senior_a');
+select tests.rows('T21.45 a discipline master reads no status history (reasons for leaving are not theirs)', 'select 1 from public.student_status_events', 0);
+reset role;
+select tests.is_true('T21.46 status changes are audited with kind and states only, never a name',
+  exists (select 1 from public.audit_log where event = 'student.status_changed' and detail ->> 'kind' = 'transfer_out' and detail ->> 'to' = 'transferred')
+  and not exists (select 1 from public.audit_log where event = 'student.status_changed' and detail ? 'student'));
+select tests.err('T21.47 the enrolment overlap rule still holds (BR-017)',
+  format($q$insert into public.enrolments (school_id, student_id, stream_id, academic_year_id, valid_from, reason) values (%L, %L, %L, %L, %L, 'stream_change')$q$,
+         tests.id('school_a'), tests.id('D-02'), tests.id('str_a1'), tests.id('year_a'), tests.today() - 10), 'exclusion');
+select tests.act('admin_a', 'aal2');
+select tests.is_true('T21.48 the term and the form of an enrolment are derived from its stream and dates',
+  (select level_code = 'F2' and term_no = 1 and stream_name = 'D' from public.student_enrolment_terms where student_id = tests.id('D-02')));
+
+-- Derived measures
+select tests.act('deputy_a');
+select tests.is_true('T21.49 default thresholds flag the expected rules per fixture student (D-01 also trends down: 80.0 against 100.0)',
+  (select string_agg(i.name || ':' || array_to_string(r.reasons, ','), ';' order by i.name)
+   from public.student_at_risk r join tests.ids i on i.id = r.student_id where i.name like 'D-%')
+  = 'D-01:consecutive_absence,declining_trend;D-03:truancy_pattern;D-04:low_rate;D-05:declining_trend');
+select tests.is_true('T21.50 term attendance rate is present days over marked days: 30 of 40 is 75.0',
+  (select attendance_rate_pct = 75.0 and marked_days = 40 and excused_days = 10 and unexcused_days = 0 from public.student_term_attendance where student_id = tests.id('D-04')));
+select tests.is_true('T21.51 the current absence streak is counted from the latest marked day: 4',
+  (select current_absence_streak_days = 4 and consecutive_flag from public.student_attendance_signals where student_id = tests.id('D-01')));
+select tests.is_true('T21.52 a student who is always present has a streak of 0 and no flag',
+  (select current_absence_streak_days = 0 and not consecutive_flag and not pattern_flag and not trend_flag from public.student_attendance_signals where student_id = tests.id('D-02'))
+  and not exists (select 1 from public.student_at_risk where student_id = tests.id('D-02')));
+select tests.is_true('T21.53 weekday clustering: 8 unexcused Mondays, 100 percent on weekday 1',
+  (select pattern_unexcused_days = 8 and top_weekday = 1 and top_weekday_share_pct = 100 from public.student_attendance_signals where student_id = tests.id('D-03')));
+select tests.is_true('T21.54 trend: 70.0 in the last 20 days against 100.0 before, a drop of 30.0',
+  (select recent_rate_pct = 70.0 and previous_rate_pct = 100.0 and rate_drop_points = 30.0 from public.student_attendance_signals where student_id = tests.id('D-05')));
+select tests.rows('T21.55 the deputy head reads the four flags of school A', $q$select 1 from public.student_at_risk where student_id = any (tests.dids())$q$, 4);
+select tests.act('head_a');
+select tests.rows('T21.56 the head teacher reads them too (approved marks)', $q$select 1 from public.student_at_risk where student_id = any (tests.dids())$q$, 4);
+select tests.act('ct_a4');
+select tests.rows('T21.57 the class teacher of stream D reads the flags of the own stream', $q$select 1 from public.student_at_risk where student_id = any (tests.dids())$q$, 4);
+select tests.act('ct_a1');
+select tests.rows('T21.58 the class teacher of another stream reads none of them', $q$select 1 from public.student_at_risk where student_id = any (tests.dids())$q$, 0);
+select tests.rows('T21.58b nor the term rates', $q$select 1 from public.student_term_attendance where student_id = any (tests.dids())$q$, 0);
+select tests.act('st_a1');
+select tests.rows('T21.59 a subject teacher reads no derived measure', $q$select 1 from public.student_at_risk$q$, 0);
+select tests.rows('T21.59b nor the signals', $q$select 1 from public.student_attendance_signals$q$, 0);
+select tests.act('chief_a');
+select tests.rows('T21.60 the chief academic master reads no derived measure', $q$select 1 from public.student_attendance_days$q$, 0);
+select tests.act('senior_b');
+select tests.is_true('T21.61 school B sees its own flag and nothing of school A',
+  (select count(*) = 1 and bool_and(student_id = tests.id('B1-01')) from public.student_at_risk));
+select tests.act('senior_a');
+select tests.rows('T21.62 school A sees no flag of school B', format($q$select 1 from public.student_at_risk where student_id = %L$q$, tests.id('B1-01')), 0);
+
+-- Thresholds per school
+select tests.act('admin_a', 'aal2');
+select tests.rows('T21.63 the school admin reads the thresholds of the own school only', 'select 1 from public.student_measure_settings', 1);
+select tests.affected('T21.64 and raises the consecutive days limit to 5', $q$update public.student_measure_settings set consecutive_absence_days = 5$q$, 1);
+select tests.act('deputy_a');
+select tests.is_true('T21.65 the same data no longer flags D-01 as consecutive in school A (the trend reason stays)',
+  (select reasons = array['declining_trend'] from public.student_at_risk where student_id = tests.id('D-01')));
+select tests.act('senior_b');
+select tests.is_true('T21.66 while school B keeps its own threshold and its flag (consecutive, 4 days against the default of 3)', (select reasons = array['consecutive_absence'] from public.student_at_risk));
+select tests.act('admin_a', 'aal2');
+select tests.affected('T21.67 the limit goes back to 3', $q$update public.student_measure_settings set consecutive_absence_days = 3$q$, 1);
+select tests.affected('T21.68 counting excused days out of the rate', $q$update public.student_measure_settings set rate_excludes_excused = true$q$, 1);
+select tests.act('deputy_a');
+select tests.is_true('T21.69 D-04 is no longer low rate: 30 of 30 is 100.0',
+  (select attendance_rate_pct = 100.0 from public.student_term_attendance where student_id = tests.id('D-04'))
+  and not exists (select 1 from public.student_at_risk where student_id = tests.id('D-04')));
+select tests.affected('T21.70 a deputy head cannot change thresholds', $q$update public.student_measure_settings set rate_floor_pct = 60$q$, 0);
+select tests.act('admin_a', 'aal2');
+select tests.affected('T21.71 the rate setting goes back', $q$update public.student_measure_settings set rate_excludes_excused = false$q$, 1);
+select tests.err('T21.72 a threshold outside its range is refused', $q$update public.student_measure_settings set consecutive_absence_days = 1$q$, 'violates check constraint');
+select tests.err('T21.73 a window smaller than its count is refused', $q$update public.student_measure_settings set repeated_absence_count = 30$q$, 'violates check constraint');
+select tests.affected('T21.74 the school admin of A cannot change the thresholds of school B', format($q$update public.student_measure_settings set rate_floor_pct = 60 where school_id = %L$q$, tests.id('school_b')), 0);
+reset role;
+select tests.is_true('T21.75 a threshold change is audited by field name', exists (select 1 from public.audit_log where event = 'school.settings_changed' and detail -> 'fields' ? 'consecutive_absence_days'));
+
+-- Dismissal
+select tests.act('st_a1');
+select tests.err('T21.76 a subject teacher cannot dismiss a flag',
+  format($q$insert into public.student_flag_dismissals (school_id, student_id, dismissed_on, reason, dismissed_by_membership_id) values (%L, %L, current_date, 'Family has informed the school', %L)$q$,
+         tests.id('school_a'), tests.id('D-01'), tests.id('m_st_a1')), 'row-level security');
+select tests.act('ct_a4');
+select tests.err('T21.77 a dismissal needs a real reason',
+  format($q$insert into public.student_flag_dismissals (school_id, student_id, dismissed_on, reason, dismissed_by_membership_id) values (%L, %L, current_date, 'ok', %L)$q$,
+         tests.id('school_a'), tests.id('D-01'), tests.id('m_ct_a4')), 'violates check constraint');
+select tests.ok('T21.78 the class teacher dismisses the flag with a reason (the date is set by the database)',
+  format($q$insert into public.student_flag_dismissals (school_id, student_id, dismissed_on, reason, dismissed_by_membership_id) values (%L, %L, date '2000-01-01', 'Family has informed the school', %L)$q$,
+         tests.id('school_a'), tests.id('D-01'), tests.id('m_ct_a4')));
+select tests.is_true('T21.79 the flag is marked dismissed, the others are not',
+  (select bool_and(is_dismissed = (student_id = tests.id('D-01'))) from public.student_at_risk where student_id = any (tests.dids())));
+select tests.act('ct_a1');
+select tests.rows('T21.80 another class teacher reads no dismissal', 'select 1 from public.student_flag_dismissals', 0);
+
+-- Cross-school isolation on every new table and view
+do $$
+declare t text; p text; n bigint; total bigint := 0;
+begin
+  foreach p in array array['admin_a','head_a','deputy_a','senior_a','ct_a4','st_a1','chief_a','plain_a'] loop
+    perform tests.act(p, 'aal2');
+    foreach t in array array['student_status_events','guardians','student_guardians','student_flag_dismissals','student_measure_settings',
+                             'student_attendance_days','student_term_attendance','student_attendance_signals','student_at_risk','student_enrolment_terms'] loop
+      execute format('select count(*) from public.%I where school_id = %L', t, tests.id('school_b')) into n;
+      if n <> 0 then raise exception 'TEST FAILED: % sees % rows of school B in %', p, n, t; end if;
+      total := total + 1;
+    end loop;
+  end loop;
+  perform tests.pass('T21.81 eight personas of school A read zero rows of school B in the five new tables and five new views (' || total || ' reads)');
+end $$;
+select tests.act('admin_b', 'aal2');
+select tests.is_true('T21.82 the school B admin does read the school B rows (the isolation check is not vacuous)',
+  (select count(*) from public.guardians) = 1 and (select count(*) from public.student_status_events) = 2
+  and (select count(*) from public.student_guardians) = 1 and (select count(*) from public.student_measure_settings) = 1);
+
+-- Leaving the school: the student stops being flagged, pseudonymisation removes the guardians
+select tests.act('admin_a', 'aal2');
+select tests.ok('T21.83 D-03 transfers out',
+  format($q$insert into public.student_status_events (school_id, student_id, kind, effective_on, recorded_by_membership_id) values (%L, %L, 'transfer_out', %L, %L)$q$,
+         tests.id('school_a'), tests.id('D-03'), tests.today(), tests.id('m_admin_a')));
+select tests.act('deputy_a');
+select tests.is_true('T21.84 a student who left is no longer flagged (active students only)',
+  not exists (select 1 from public.student_at_risk where student_id = tests.id('D-03')));
+reset role;
+select private.pseudonymise_student(tests.id('school_a'), tests.id('D-06'));
+select tests.is_true('T21.85 pseudonymising a student removes the guardian link and the guardian who has no other child',
+  not exists (select 1 from public.student_guardians where student_id = tests.id('D-06'))
+  and not exists (select 1 from public.guardians where id = tests.id('g3'))
+  and exists (select 1 from public.guardians where id = tests.id('g1')));
+select tests.is_true('T21.86 the events of the student keep kind and dates but lose reason and the other school name',
+  (select count(*) = 4 and bool_and(reason is null and other_school_name is null) from public.student_status_events where student_id = tests.id('D-06'))
+  and (select first_name = 'Student' and full_name like 'Student %' from public.students where id = tests.id('D-06')));
 
 reset role; select tests.summary();

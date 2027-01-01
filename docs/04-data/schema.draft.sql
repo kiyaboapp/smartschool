@@ -83,7 +83,10 @@ create type public.membership_status  as enum ('active','suspended','deactivated
 create type public.scope_kind         as enum ('school','stream','subject_in_stream','date_range');
 create type public.sex_code           as enum ('M','F');                    -- BR-016, OQ-005
 create type public.student_status     as enum ('active','transferred','withdrawn','graduated','deceased');
-create type public.enrol_reason       as enum ('admission','promotion','repeat','transfer_in','stream_change','correction');
+create type public.enrol_reason       as enum ('admission','promotion','repeat','transfer_in','readmission','stream_change','correction');
+-- ADR-0018: what happened to a student. The state machine is private.student_next_status.
+create type public.student_event_kind as enum ('admission','transfer_in','transfer_out','promoted','repeated','graduated','discontinued','readmitted','deceased');
+create type public.guardian_relationship as enum ('mother','father','grandparent','sibling','aunt_uncle','guardian','other');
 create type public.level_stage        as enum ('O','A');                    -- ordinary and advanced level
 create type public.holiday_kind       as enum ('public','school','exam');
 create type public.attendance_status  as enum ('present','truant','permitted','sick'); -- no diagnosis field, BR-012
@@ -145,7 +148,7 @@ language sql immutable set search_path = '' as $$
     'followup.makeup_reported','followup.confirmed','followup.report_rejected',
     'followup.waiver_requested','followup.waived','followup.closed',
     'review.override','export.created','support.granted','support.confirmed','support.revoked','support.used',
-    'retention.attendance_archived','retention.student_pseudonymised']);
+    'retention.attendance_archived','retention.student_pseudonymised','student.status_changed']);
 $$;
 
 -- =============================================================================
@@ -489,9 +492,18 @@ create table public.students (
   id               uuid primary key default gen_random_uuid(),
   school_id        uuid not null references public.schools(id),
   admission_no     text not null check (char_length(btrim(admission_no)) between 1 and 64),
-  full_name        text not null check (char_length(btrim(full_name)) between 2 and 120),
+  -- ADR-0018 decision: structured name parts are the source, full_name is a generated column so the two cannot drift.
+  -- Middle name is optional (many Tanzanian students have two names). No other name fields (no nickname, no maiden name).
+  first_name       text not null check (char_length(btrim(first_name)) between 1 and 60),
+  middle_name      text check (middle_name is null or char_length(btrim(middle_name)) between 1 and 60),
+  last_name        text not null check (char_length(btrim(last_name)) between 1 and 60),
+  full_name        text generated always as (
+                     btrim(first_name) || case when middle_name is null then '' else ' ' || btrim(middle_name) end || ' ' || btrim(last_name)
+                   ) stored,
   sex              public.sex_code not null,
   date_of_birth    date,                                                      -- optional, off by default
+  -- The current state. Users cannot write it (no column privilege): the trigger on student_status_events does,
+  -- so the state and the history cannot disagree (ADR-0018 point 2).
   status           public.student_status not null default 'active',
   pseudonymised_at timestamptz,
   created_at       timestamptz not null default now(),
@@ -515,6 +527,97 @@ create table public.enrolments (
   foreign key (school_id, stream_id, academic_year_id) references public.streams (school_id, id, academic_year_id),
   check (valid_to is null or valid_to > valid_from),
   exclude using gist (school_id with =, student_id with =, daterange(valid_from, valid_to, '[)') with &&)  -- BR-017
+);
+-- Term and form (level) are NOT columns here. The stream names the form (streams.level_id) and the dates name the
+-- term (terms overlap test), so the view student_enrolment_terms derives them and they cannot be out of step (ADR-0018).
+
+-- History of what happened to a student: admission, transfers, promotion, repeat, graduation, discontinuation (ADR-0018).
+-- Append only (no update or delete for users). The trigger validates the transition, fills from_status and to_status,
+-- moves students.status, and closes the open enrolment when the student leaves. No illness detail (BR-012).
+create table public.student_status_events (
+  id                       uuid primary key default gen_random_uuid(),
+  school_id                uuid not null references public.schools(id),
+  student_id               uuid not null,
+  kind                     public.student_event_kind not null,
+  effective_on             date not null,                      -- first day of the new state; a leaving event ends the roll on this day
+  from_status              public.student_status,              -- set by the trigger, null for the first event
+  to_status                public.student_status not null,     -- set by the trigger
+  other_school_name        text check (char_length(btrim(other_school_name)) between 2 and 120),   -- free name only, no link across schools (ADR-0010 point 7)
+  reason                   text check (char_length(btrim(reason)) between 3 and 300),              -- no medical detail (BR-012), cleared on pseudonymisation
+  recorded_by_membership_id uuid not null,
+  created_at               timestamptz not null default now(),
+  unique (school_id, id),
+  foreign key (school_id, student_id) references public.students (school_id, id),
+  foreign key (school_id, recorded_by_membership_id) references public.memberships (school_id, id),
+  check (other_school_name is null or kind in ('transfer_in','transfer_out'))
+);
+
+-- A parent or guardian. Minimal contact: a name and one phone number (ADR-0018 point 5). Role restricted (section 18.5).
+create table public.guardians (
+  id          uuid primary key default gen_random_uuid(),
+  school_id   uuid not null references public.schools(id),
+  full_name   text not null check (char_length(btrim(full_name)) between 2 and 120),
+  phone_e164  text check (phone_e164 ~ '^\+[1-9][0-9]{7,14}$'),                    -- BR-037
+  created_at  timestamptz not null default now(),
+  updated_at  timestamptz not null default now(),
+  unique (school_id, id)
+);
+
+-- Link between a student and a guardian. Several students can share a guardian (siblings in the same school only).
+-- consent_ref is the reference of the paper form the school holds (form number or register line), not a scan.
+create table public.student_guardians (
+  school_id    uuid not null,
+  student_id   uuid not null,
+  guardian_id  uuid not null,
+  relationship public.guardian_relationship not null,
+  is_primary   boolean not null default false,
+  consent_ref  text check (char_length(btrim(consent_ref)) between 1 and 60),
+  consent_on   date,
+  ended_on     date,                                                            -- the link is ended, not deleted, while the student is on roll
+  created_at   timestamptz not null default now(),
+  primary key (school_id, student_id, guardian_id),
+  foreign key (school_id, student_id) references public.students (school_id, id),
+  foreign key (school_id, guardian_id) references public.guardians (school_id, id),
+  check ((consent_ref is null) = (consent_on is null)),
+  check (not (is_primary and ended_on is not null))
+);
+create unique index student_guardians_one_primary on public.student_guardians (school_id, student_id)
+  where is_primary and ended_on is null;
+
+-- A teacher or master dismisses an at-risk flag with a reason (ADR-0018 consequences). Not a record of fact about the child.
+-- The flag returns when a later absence is approved (see derived-student-measures.md). No medical detail (BR-012).
+create table public.student_flag_dismissals (
+  id                        uuid primary key default gen_random_uuid(),
+  school_id                 uuid not null references public.schools(id),
+  student_id                uuid not null,
+  dismissed_on              date not null,                                      -- set by the trigger to the school's today
+  reason                    text not null check (char_length(btrim(reason)) between 10 and 300),
+  dismissed_by_membership_id uuid not null,
+  created_at                timestamptz not null default now(),
+  unique (school_id, id),
+  foreign key (school_id, student_id) references public.students (school_id, id),
+  foreign key (school_id, dismissed_by_membership_id) references public.memberships (school_id, id)
+);
+
+-- Thresholds of the derived student measures, one row per school (ADR-0018 point 4). Views read these columns,
+-- no number is written in a view. Defaults are the column defaults. The column names are the settings keys of
+-- docs/04-data/derived-student-measures.md. The row is created with the school (trigger schools_after_insert).
+create table public.student_measure_settings (
+  school_id                uuid primary key references public.schools(id),
+  consecutive_absence_days smallint not null default 3  check (consecutive_absence_days between 2 and 30),
+  repeated_absence_window_days smallint not null default 20 check (repeated_absence_window_days between 5 and 90),
+  repeated_absence_count   smallint not null default 5  check (repeated_absence_count between 2 and 40),
+  pattern_window_days      smallint not null default 40 check (pattern_window_days between 10 and 120),
+  pattern_min_absences     smallint not null default 4  check (pattern_min_absences between 3 and 20),
+  pattern_share_pct        smallint not null default 60 check (pattern_share_pct between 40 and 100),
+  trend_window_days        smallint not null default 20 check (trend_window_days between 5 and 60),
+  trend_drop_points        smallint not null default 10 check (trend_drop_points between 1 and 50),
+  rate_floor_pct           smallint not null default 80 check (rate_floor_pct between 50 and 99),
+  min_days_for_rate        smallint not null default 10 check (min_days_for_rate between 1 and 60),
+  rate_excludes_excused    boolean  not null default false,
+  updated_at               timestamptz not null default now(),
+  check (repeated_absence_count <= repeated_absence_window_days),
+  check (pattern_min_absences <= pattern_window_days)
 );
 
 -- =============================================================================
@@ -965,6 +1068,9 @@ create index support_grants_grantee_idx     on public.support_grants (grantee_pr
 create index enrolments_stream_idx          on public.enrolments (school_id, stream_id, valid_from);
 create index attendance_sessions_day_idx    on public.attendance_sessions (school_id, day, status);
 create index attendance_marks_student_idx   on public.attendance_marks (school_id, student_id);
+create index student_status_events_student_idx on public.student_status_events (school_id, student_id, effective_on);
+create index student_guardians_guardian_idx on public.student_guardians (school_id, guardian_id);
+create index student_flag_dismissals_student_idx on public.student_flag_dismissals (school_id, student_id, dismissed_on);
 create index absentee_followups_session_idx on public.absentee_followups (school_id, session_id, student_id);
 create index staff_attendance_day_idx       on public.staff_attendance (school_id, day, status);
 create index lesson_records_teacher_idx     on public.lesson_records (school_id, teacher_membership_id, occurrence_date);
@@ -1151,6 +1257,17 @@ language sql stable security definer set search_path = '' as $$
     select 1 from public.enrolments e
     where e.school_id = p_school and e.student_id = p_student
       and e.stream_id in (select private.my_stream_ids(p_school)));
+$$;
+
+-- The student is on the roll today of a stream where the caller is class teacher. Guardian contact and status history
+-- are read by this rule (not by the wider student_in_my_streams, which also admits subject teachers).
+create function private.student_in_my_class(p_school uuid, p_student uuid) returns boolean
+language sql stable security definer set search_path = '' as $$
+  select exists (
+    select 1 from public.enrolments e
+    where e.school_id = p_school and e.student_id = p_student
+      and e.stream_id in (select private.my_stream_ids(p_school, 'class_teacher'))
+      and pg_catalog.daterange(e.valid_from, e.valid_to, '[)') @> private.school_today(p_school));
 $$;
 
 -- Internal helper, not granted to users (it takes a school id and does not compare it with the caller's schools).
@@ -1666,6 +1783,83 @@ begin
   return new;
 end $$;
 
+-- Student state machine (ADR-0018). Returns the next status, or null when the event is illegal from p_from.
+-- p_from null means the student has no event yet. Lifecycle: admitted or transferred in, then active until a leaving event.
+create function private.student_next_status(p_from public.student_status, p_kind public.student_event_kind)
+returns public.student_status
+language sql immutable set search_path = '' as $$
+  select case
+    when p_from is null then case when p_kind in ('admission','transfer_in') then 'active' end
+    when p_from = 'active' then case p_kind
+      when 'promoted' then 'active' when 'repeated' then 'active' when 'transfer_out' then 'transferred'
+      when 'discontinued' then 'withdrawn' when 'graduated' then 'graduated' when 'deceased' then 'deceased' end
+    when p_from in ('transferred','withdrawn') then case p_kind when 'readmitted' then 'active' when 'deceased' then 'deceased' end
+    when p_from = 'graduated' then case p_kind when 'deceased' then 'deceased' end
+  end::public.student_status;
+$$;
+
+-- Validates a status event, fills from_status and to_status, moves students.status and ends the open enrolment
+-- of a student who leaves. One trigger, so the history, the state and the roll cannot disagree.
+create function private.student_event_before_insert() returns trigger
+language plpgsql security definer set search_path = '' as $$
+declare v_cur public.student_status; v_n integer; v_last date; v_next public.student_status; v_bad integer;
+begin
+  select st.status into v_cur from public.students st where st.school_id = new.school_id and st.id = new.student_id for update;
+  if not found then raise exception 'unknown_student' using errcode = '23503'; end if;
+  select pg_catalog.count(*), pg_catalog.max(x.effective_on) into v_n, v_last
+  from public.student_status_events x where x.school_id = new.school_id and x.student_id = new.student_id;
+  if new.effective_on > private.school_today(new.school_id) then raise exception 'future_event' using errcode = '23514'; end if;
+  if v_last is not null and new.effective_on < v_last then raise exception 'event_out_of_order' using errcode = '23514'; end if;
+  v_next := private.student_next_status(case when v_n = 0 then null else v_cur end, new.kind);
+  if v_next is null then raise exception 'illegal_transition' using errcode = '23514'; end if;
+  if new.kind = 'discontinued' and new.reason is null then raise exception 'reason_required' using errcode = '23514'; end if;
+  new.from_status := case when v_n = 0 then null else v_cur end;
+  new.to_status := v_next;
+  if new.kind in ('transfer_out','discontinued','graduated','deceased') then
+    select pg_catalog.count(*) into v_bad from public.enrolments e
+     where e.school_id = new.school_id and e.student_id = new.student_id
+       and (e.valid_to is null or e.valid_to > new.effective_on) and e.valid_from >= new.effective_on;
+    if v_bad > 0 then raise exception 'event_before_enrolment_start' using errcode = '23514'; end if;
+    update public.enrolments e set valid_to = new.effective_on
+     where e.school_id = new.school_id and e.student_id = new.student_id and (e.valid_to is null or e.valid_to > new.effective_on);
+  end if;
+  update public.students set status = v_next where school_id = new.school_id and id = new.student_id;
+  perform private.audit_write(new.school_id, 'student.status_changed', 'student', new.student_id,
+          pg_catalog.jsonb_build_object('kind', new.kind::text, 'from', new.from_status::text, 'to', v_next::text));
+  return new;
+end $$;
+
+-- A new student starts active, and must get a first event (admission or transfer in) before the transaction ends.
+create function private.students_before_insert() returns trigger
+language plpgsql set search_path = '' as $$
+begin
+  if new.status <> 'active' then raise exception 'new_student_must_be_active' using errcode = '23514'; end if;
+  return new;
+end $$;
+
+create function private.students_need_first_event() returns trigger
+language plpgsql security definer set search_path = '' as $$
+begin
+  if not exists (select 1 from public.student_status_events x where x.school_id = new.school_id and x.student_id = new.id) then
+    raise exception 'student_without_first_event' using errcode = '23514';
+  end if;
+  return null;
+end $$;
+
+create function private.dismissal_before_insert() returns trigger
+language plpgsql security definer set search_path = '' as $$
+begin
+  new.dismissed_on := private.school_today(new.school_id);
+  return new;
+end $$;
+
+create function private.schools_after_insert() returns trigger
+language plpgsql security definer set search_path = '' as $$
+begin
+  insert into public.student_measure_settings (school_id) values (new.id);   -- defaults are the column defaults
+  return new;
+end $$;
+
 create function private.settings_after_update() returns trigger
 language plpgsql security definer set search_path = '' as $$
 declare v_fields jsonb;
@@ -1707,13 +1901,26 @@ create trigger absentee_followups_validate before insert on public.absentee_foll
   for each row execute function private.absentee_followups_validate();
 create trigger school_settings_after_update after update on public.school_settings
   for each row execute function private.settings_after_update();
+create trigger student_status_events_before_insert before insert on public.student_status_events
+  for each row execute function private.student_event_before_insert();
+create trigger students_before_insert before insert on public.students
+  for each row execute function private.students_before_insert();
+create constraint trigger students_need_first_event after insert on public.students
+  deferrable initially deferred for each row execute function private.students_need_first_event();
+create trigger student_flag_dismissals_before_insert before insert on public.student_flag_dismissals
+  for each row execute function private.dismissal_before_insert();
+create trigger schools_after_insert after insert on public.schools
+  for each row execute function private.schools_after_insert();
+create trigger student_measure_settings_after_update after update on public.student_measure_settings
+  for each row execute function private.settings_after_update();
 create trigger audit_log_no_update before update or delete on public.audit_log
   for each row execute function private.block_audit_change();
 
 do $$ declare t text; begin
   foreach t in array array['schools','memberships','role_assignments','students','enrolments','attendance_sessions',
     'attendance_marks','attendance_summaries','staff_attendance','lesson_records','documents','document_versions',
-    'lesson_followups','followup_events','review_events','exercises','timetable_slots','absentee_followups'] loop
+    'lesson_followups','followup_events','review_events','exercises','timetable_slots','absentee_followups',
+    'student_status_events','guardians','student_guardians','student_flag_dismissals'] loop
     execute format('create trigger %I before delete on public.%I for each row execute function private.block_user_delete()',
                    t || '_no_user_delete', t);
   end loop;
@@ -2465,12 +2672,21 @@ end $$;
 -- Replaces the name by a code and the admission number by a hash (ADR-0011 item 3, data subject requests).
 create function private.pseudonymise_student(p_school uuid, p_student uuid) returns void
 language plpgsql security definer set search_path = '' as $$
+declare v_guardians uuid[];
 begin
-  update public.students set full_name = 'Student ' || left(pg_catalog.md5(id::text), 8),
+  update public.students set first_name = 'Student', middle_name = null, last_name = left(pg_catalog.md5(id::text), 8),
          admission_no = pg_catalog.md5(admission_no || id::text), date_of_birth = null,
          pseudonymised_at = pg_catalog.now()
    where school_id = p_school and id = p_student and pseudonymised_at is null;
   update public.absentee_followups set note = null where school_id = p_school and student_id = p_student;   -- free text may name people
+  -- Guardians (ADR-0018): the links go, and a guardian linked to no other student goes too. Events keep kind and dates only.
+  select pg_catalog.array_agg(sg.guardian_id) into v_guardians from public.student_guardians sg
+   where sg.school_id = p_school and sg.student_id = p_student;
+  delete from public.student_guardians where school_id = p_school and student_id = p_student;
+  delete from public.guardians g where g.school_id = p_school and g.id = any (coalesce(v_guardians, '{}'::uuid[]))
+     and not exists (select 1 from public.student_guardians sg where sg.school_id = g.school_id and sg.guardian_id = g.id);
+  update public.student_status_events set reason = null, other_school_name = null where school_id = p_school and student_id = p_student;
+  delete from public.student_flag_dismissals where school_id = p_school and student_id = p_student;          -- free reason text
   perform private.audit_write(p_school, 'retention.student_pseudonymised', 'student', p_student);
 end $$;
 
@@ -2658,6 +2874,51 @@ create policy enrolments_insert on public.enrolments for insert to authenticated
 create policy enrolments_update on public.enrolments for update to authenticated
   using (private.has_role(school_id, 'school_admin') or private.is_class_teacher_of(school_id, stream_id))
   with check (private.has_role(school_id, 'school_admin') or private.is_class_teacher_of(school_id, stream_id));
+
+-- Status history, guardians, dismissals and thresholds (ADR-0018).
+-- Status history: the leadership and the class teacher of the student's stream. Not subject teachers, not the
+-- discipline masters (they read marks and follow-ups, not the reason a child left). Only school_admin records events.
+create policy student_status_events_select on public.student_status_events for select to authenticated
+  using (private.has_any_role(school_id, 'school_admin','head_teacher','deputy_head')
+         or private.student_in_my_class(school_id, student_id));
+create policy student_status_events_insert on public.student_status_events for insert to authenticated
+  with check (private.has_role(school_id, 'school_admin') and recorded_by_membership_id = private.my_membership(school_id));
+
+-- Guardian contact: school_admin, head, deputy and the discipline masters (they contact families, FR-ATT-007), and the
+-- class teacher of a student currently on the roll of the own stream. Subject teachers, the academic masters and the
+-- storekeeper read none. Only school_admin writes.
+create policy guardians_select on public.guardians for select to authenticated
+  using (private.has_any_role(school_id, 'school_admin','head_teacher','deputy_head','senior_discipline','assistant_discipline')
+         or exists (select 1 from public.student_guardians sg
+                    where sg.school_id = guardians.school_id and sg.guardian_id = guardians.id
+                      and private.student_in_my_class(sg.school_id, sg.student_id)));
+create policy guardians_insert on public.guardians for insert to authenticated
+  with check (private.has_role(school_id, 'school_admin'));
+create policy guardians_update on public.guardians for update to authenticated
+  using (private.has_role(school_id, 'school_admin')) with check (private.has_role(school_id, 'school_admin'));
+
+create policy student_guardians_select on public.student_guardians for select to authenticated
+  using (private.has_any_role(school_id, 'school_admin','head_teacher','deputy_head','senior_discipline','assistant_discipline')
+         or private.student_in_my_class(school_id, student_id));
+create policy student_guardians_insert on public.student_guardians for insert to authenticated
+  with check (private.has_role(school_id, 'school_admin'));
+create policy student_guardians_update on public.student_guardians for update to authenticated
+  using (private.has_role(school_id, 'school_admin')) with check (private.has_role(school_id, 'school_admin'));
+
+-- Dismissing an at-risk flag: the roles that read the flag. The reader sees own school dismissals of students they may see.
+create policy student_flag_dismissals_select on public.student_flag_dismissals for select to authenticated
+  using (private.has_any_role(school_id, 'head_teacher','deputy_head','senior_discipline','assistant_discipline')
+         or private.student_in_my_class(school_id, student_id));
+create policy student_flag_dismissals_insert on public.student_flag_dismissals for insert to authenticated
+  with check ((private.has_any_role(school_id, 'head_teacher','deputy_head','senior_discipline','assistant_discipline')
+               or private.student_in_my_class(school_id, student_id))
+              and dismissed_by_membership_id = private.my_membership(school_id));
+
+-- Thresholds: every member reads (the views run as the caller and read them), the school_admin changes them.
+create policy student_measure_settings_select on public.student_measure_settings for select to authenticated
+  using (school_id in (select private.my_school_ids()));
+create policy student_measure_settings_update on public.student_measure_settings for update to authenticated
+  using (private.has_role(school_id, 'school_admin')) with check (private.has_role(school_id, 'school_admin'));
 
 -- 18.6 Attendance ------------------------------------------------------------------------------------------
 -- Session rows carry no figures, so roles that only need to know "not submitted yet" may read them.
@@ -2858,6 +3119,121 @@ join public.attendance_sessions s on s.school_id = m.school_id and s.id = m.sess
 join public.students st on st.school_id = m.school_id and st.id = m.student_id
 where m.status <> 'present';
 
+-- Derived student measures (ADR-0018 point 4, docs/04-data/derived-student-measures.md). All computed when read, nothing is
+-- stored and no materialized view exists. Thresholds come from student_measure_settings, never from a literal here.
+-- They run as the caller, so a reader sees exactly the students whose approved marks the marks policy lets them read.
+-- Only APPROVED sets count (approved_revision_no), so a head sees no number that the marks policy would hide.
+
+-- One row per student and marked school day: the base of every measure. Excused means permitted or sick (BR-012: no diagnosis).
+create view public.student_attendance_days with (security_invoker = true) as
+select m.school_id, m.student_id, s.stream_id, s.day, t.id as term_id, m.status,
+       (m.status in ('permitted','sick')) as is_excused
+from public.attendance_marks m
+join public.attendance_sessions s on s.school_id = m.school_id and s.id = m.session_id
+join public.terms t on t.school_id = s.school_id and s.day between t.starts_on and t.ends_on
+where s.status in ('approved','revising') and m.revision_no = s.approved_revision_no;
+
+-- Attendance rate per student and term. Days without a session do not exist here, so a transfer mid-term is judged
+-- only on the days the student was on a roll. With rate_excludes_excused, excused days leave the denominator.
+create view public.student_term_attendance with (security_invoker = true) as
+select d.school_id, d.student_id, d.term_id,
+       count(*)                                              as marked_days,
+       count(*) filter (where d.status = 'present')          as present_days,
+       count(*) filter (where d.status = 'truant')           as unexcused_days,
+       count(*) filter (where d.is_excused)                  as excused_days,
+       round(100.0 * count(*) filter (where d.status = 'present')
+             / nullif(count(*) - case when c.rate_excludes_excused then count(*) filter (where d.is_excused) else 0 end, 0), 1)
+                                                             as attendance_rate_pct
+from public.student_attendance_days d
+join public.student_measure_settings c on c.school_id = d.school_id
+group by d.school_id, d.student_id, d.term_id, c.rate_excludes_excused;
+
+-- One row per student with approved marks: the current streak, the unexcused count in a window, the weekday
+-- clustering of unexcused days, and the rate change between two windows. Windows count the student's own marked days.
+create view public.student_attendance_signals with (security_invoker = true) as
+with ranked as (
+  select d.school_id, d.student_id, d.day, d.status, d.is_excused,
+         row_number() over (partition by d.school_id, d.student_id order by d.day desc) as rn
+  from public.student_attendance_days d
+), agg as (
+  select r.school_id, r.student_id, c.consecutive_absence_days, c.repeated_absence_count, c.pattern_min_absences,
+         c.pattern_share_pct, c.trend_window_days, c.trend_drop_points, c.rate_excludes_excused,
+         max(r.day)                                                              as last_marked_day,
+         max(r.day) filter (where r.status <> 'present')                         as last_absent_day,
+         count(*)                                                                as marked_days,
+         coalesce(min(r.rn) filter (where r.status = 'present') - 1, count(*))   as streak_days,
+         count(*) filter (where r.rn <= c.repeated_absence_window_days and r.status = 'truant') as window_unexcused_days,
+         count(*) filter (where r.rn <= c.pattern_window_days and r.status = 'truant')          as pattern_unexcused_days,
+         count(*) filter (where r.rn <= c.trend_window_days)                     as recent_days,
+         count(*) filter (where r.rn <= c.trend_window_days and r.status = 'present') as recent_present,
+         count(*) filter (where r.rn <= c.trend_window_days and r.is_excused)    as recent_excused,
+         count(*) filter (where r.rn > c.trend_window_days and r.rn <= 2 * c.trend_window_days) as prev_days,
+         count(*) filter (where r.rn > c.trend_window_days and r.rn <= 2 * c.trend_window_days and r.status = 'present') as prev_present,
+         count(*) filter (where r.rn > c.trend_window_days and r.rn <= 2 * c.trend_window_days and r.is_excused) as prev_excused
+  from ranked r join public.student_measure_settings c on c.school_id = r.school_id
+  group by r.school_id, r.student_id, c.school_id
+), wd as (
+  select distinct on (r.school_id, r.student_id) r.school_id, r.student_id,
+         extract(isodow from r.day)::smallint as top_weekday, count(*) as top_weekday_days
+  from ranked r join public.student_measure_settings c on c.school_id = r.school_id
+  where r.status = 'truant' and r.rn <= c.pattern_window_days
+  group by r.school_id, r.student_id, extract(isodow from r.day)
+  order by r.school_id, r.student_id, count(*) desc, extract(isodow from r.day)
+), calc as (
+  select a.*, w.top_weekday, w.top_weekday_days,
+         case when a.recent_days = a.trend_window_days then
+           round(100.0 * a.recent_present / nullif(a.recent_days - case when a.rate_excludes_excused then a.recent_excused else 0 end, 0), 1) end as recent_rate_pct,
+         case when a.prev_days = a.trend_window_days then
+           round(100.0 * a.prev_present / nullif(a.prev_days - case when a.rate_excludes_excused then a.prev_excused else 0 end, 0), 1) end as previous_rate_pct
+  from agg a left join wd w on w.school_id = a.school_id and w.student_id = a.student_id
+)
+select k.school_id, k.student_id, k.last_marked_day, k.last_absent_day, k.marked_days,
+       k.streak_days                                        as current_absence_streak_days,
+       k.window_unexcused_days, k.pattern_unexcused_days, k.top_weekday,
+       case when k.pattern_unexcused_days > 0 then round(100.0 * k.top_weekday_days / k.pattern_unexcused_days, 0) end as top_weekday_share_pct,
+       k.recent_rate_pct, k.previous_rate_pct,
+       k.previous_rate_pct - k.recent_rate_pct              as rate_drop_points,
+       (k.streak_days >= k.consecutive_absence_days)        as consecutive_flag,
+       (k.window_unexcused_days >= k.repeated_absence_count) as repeated_flag,
+       (k.pattern_unexcused_days >= k.pattern_min_absences
+        and 100.0 * k.top_weekday_days / nullif(k.pattern_unexcused_days, 0) >= k.pattern_share_pct) as pattern_flag,
+       (k.previous_rate_pct - k.recent_rate_pct >= k.trend_drop_points) as trend_flag
+from calc k;
+
+-- Students with at least one rule firing. A prompt for staff, never a record of fact (ADR-0018). Only active students.
+-- is_dismissed: a dismissal dated on or after the last absent day hides the prompt until a later absence is approved.
+create view public.student_at_risk with (security_invoker = true) as
+select x.school_id, x.student_id, x.last_marked_day, x.term_id, x.term_rate_pct,
+       x.low_rate_flag, x.consecutive_flag, x.repeated_flag, x.pattern_flag, x.trend_flag,
+       array_remove(array[case when x.low_rate_flag then 'low_rate' end, case when x.consecutive_flag then 'consecutive_absence' end,
+                          case when x.repeated_flag then 'repeated_absence' end, case when x.pattern_flag then 'truancy_pattern' end,
+                          case when x.trend_flag then 'declining_trend' end], null) as reasons,
+       exists (select 1 from public.student_flag_dismissals f
+               where f.school_id = x.school_id and f.student_id = x.student_id and f.dismissed_on >= x.last_absent_day) as is_dismissed
+from (
+  select sg.school_id, sg.student_id, sg.last_marked_day, sg.last_absent_day, ta.term_id, ta.attendance_rate_pct as term_rate_pct,
+         coalesce(ta.marked_days >= c.min_days_for_rate and ta.attendance_rate_pct < c.rate_floor_pct, false) as low_rate_flag,
+         sg.consecutive_flag, sg.repeated_flag, coalesce(sg.pattern_flag, false) as pattern_flag, coalesce(sg.trend_flag, false) as trend_flag
+  from public.student_attendance_signals sg
+  join public.students st on st.school_id = sg.school_id and st.id = sg.student_id and st.status = 'active'
+  join public.student_measure_settings c on c.school_id = sg.school_id
+  left join public.terms t on t.school_id = sg.school_id and sg.last_marked_day between t.starts_on and t.ends_on
+  left join public.student_term_attendance ta on ta.school_id = sg.school_id and ta.student_id = sg.student_id and ta.term_id = t.id
+) x
+where x.low_rate_flag or x.consecutive_flag or x.repeated_flag or x.pattern_flag or x.trend_flag;
+
+-- Enrolment history by term and form, derived from the dates and the stream (see the note under enrolments).
+create view public.student_enrolment_terms with (security_invoker = true) as
+select e.school_id, e.student_id, e.id as enrolment_id, t.academic_year_id, t.id as term_id, t.term_no,
+       l.id as level_id, l.code as level_code, e.stream_id, s.name as stream_name, e.reason,
+       greatest(e.valid_from, t.starts_on) as from_day,
+       least(coalesce(e.valid_to, t.ends_on + 1), t.ends_on + 1) as to_day
+from public.enrolments e
+join public.streams s on s.school_id = e.school_id and s.id = e.stream_id
+join public.levels l on l.school_id = s.school_id and l.id = s.level_id
+join public.terms t on t.school_id = e.school_id
+  and daterange(t.starts_on, t.ends_on, '[]') && daterange(e.valid_from, e.valid_to, '[)');
+
 -- Overdue is never stored (BR-021). It is the promised time passing without a report.
 create view public.lesson_followup_status with (security_invoker = true) as
 select f.*, (f.state = 'promised' and f.promised_at < now()) as is_overdue
@@ -2883,7 +3259,8 @@ grant insert on public.memberships, public.role_assignments, public.delegations,
   public.academic_years, public.terms, public.levels, public.streams, public.subjects, public.class_subjects,
   public.topics, public.subtopics, public.periods, public.timetable_slots, public.holidays, public.duty_roster,
   public.students, public.enrolments, public.staff_attendance, public.lesson_records, public.exercises,
-  public.documents, public.announcements, public.duty_reports, public.device_tokens, public.absentee_followups
+  public.documents, public.announcements, public.duty_reports, public.device_tokens, public.absentee_followups,
+  public.student_status_events, public.guardians, public.student_guardians, public.student_flag_dismissals
   to authenticated;
 
 grant update (name, status, legal_hold) on public.schools to authenticated;
@@ -2895,6 +3272,11 @@ grant update (revoked_at) on public.support_grants to authenticated;
 grant update (status) on public.attendance_marks to authenticated;
 grant update (presence, absence_reason) on public.staff_attendance to authenticated;
 grant update (contact_kind, contacted_on, outcome, next_action_on, note) on public.absentee_followups to authenticated;
+grant update (full_name, phone_e164) on public.guardians to authenticated;
+grant update (relationship, is_primary, consent_ref, consent_on, ended_on) on public.student_guardians to authenticated;
+grant update (consecutive_absence_days, repeated_absence_window_days, repeated_absence_count, pattern_window_days,
+              pattern_min_absences, pattern_share_pct, trend_window_days, trend_drop_points, rate_floor_pct,
+              min_days_for_rate, rate_excludes_excused) on public.student_measure_settings to authenticated;
 grant update (outcome, topic_id, subtopic_id, missed_reason, note, document_id) on public.lesson_records to authenticated;
 grant update (given, exercise_count, marked, feedback_given) on public.exercises to authenticated;
 grant update (title, subject_id, stream_id, term_id) on public.documents to authenticated;
@@ -2910,7 +3292,8 @@ begin
     select string_agg(format('%I', a.attname), ', ') into cols
     from pg_attribute a
     where a.attrelid = ('public.' || t)::regclass and a.attnum > 0 and not a.attisdropped
-      and a.attname not in ('id','school_id','created_at','pseudonymised_at','updated_at');
+      and a.attname not in ('id','school_id','created_at','pseudonymised_at','updated_at')
+      and not (t = 'students' and a.attname in ('status','full_name'));   -- status: events only; full_name is generated
     execute format('grant update (%s) on public.%I to authenticated', cols, t);
   end loop;
 end $$;
@@ -2932,7 +3315,7 @@ begin
            where p.pronamespace = 'private'::regnamespace
              and p.proname in ('my_school_ids','readable_school_ids','my_membership','has_role','has_any_role',
                                'is_on_duty','is_platform_admin','aal_is2','my_stream_ids','is_class_teacher_of',
-                               'student_in_my_streams','can_read_document','document_visible','has_support_grant',
+                               'student_in_my_streams','student_in_my_class','can_read_document','document_visible','has_support_grant',
                                'mode_allows_entry','my_school_today','can_review_now','is_discipline_master',
                                'can_read_teaching_object','can_upload_teaching_object','is_my_tmp_object','is_my_export_object')
   loop
@@ -2942,7 +3325,9 @@ end $$;
 -- Everything else in private (audit_write, idem_*, review_*, archive_*, pseudonymise_*) stays closed to users.
 grant execute on all functions in schema private to service_role;
 
-grant select on public.attendance_counts, public.attendance_absentees, public.lesson_followup_status to authenticated;
+grant select on public.attendance_counts, public.attendance_absentees, public.lesson_followup_status,
+  public.student_attendance_days, public.student_term_attendance, public.student_attendance_signals,
+  public.student_at_risk, public.student_enrolment_terms to authenticated;
 
 -- =============================================================================
 -- 21. Storage (Supabase storage schema, see file-storage.md)
@@ -3041,7 +3426,7 @@ begin
   from pg_proc p
   where p.pronamespace = 'private'::regnamespace and has_function_privilege('authenticated', p.oid, 'execute')
     and p.proname <> all (array['my_school_ids','readable_school_ids','my_membership','has_role','has_any_role','is_on_duty',
-      'is_platform_admin','aal_is2','my_stream_ids','is_class_teacher_of','student_in_my_streams','can_read_document',
+      'is_platform_admin','aal_is2','my_stream_ids','is_class_teacher_of','student_in_my_streams','student_in_my_class','can_read_document',
       'document_visible','has_support_grant','mode_allows_entry','my_school_today','can_review_now','is_discipline_master',
       'can_read_teaching_object','can_upload_teaching_object','is_my_tmp_object','is_my_export_object']);
   if bad is not null then raise exception 'private functions executable by authenticated outside the allow-list: %', bad; end if;
