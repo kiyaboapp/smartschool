@@ -23,7 +23,7 @@ Recommended reading of the tool choice: it follows ADR-0005 (Supabase). If the h
 4. **Every migration passes the same gates in CI,** on a fresh database and on a database upgraded from the previous release:
    1. The script runs without error ([validated run](README.md#3-what-was-validated-and-how)).
    2. The self-check at the end of [schema.draft.sql](schema.draft.sql) (forced RLS, tenant floor, invoker views) is repeated after each migration, as a separate file so that later migrations do not have to copy it.
-   3. [rls-tests.sql](rls-tests.sql) passes (581 checks at this draft).
+   3. [rls-tests.sql](rls-tests.sql) passes (583 checks at this draft).
    4. The cross-check of dictionary, ER diagrams and SQL passes ([README.md](README.md#4-cross-check-between-sql-dictionary-and-diagrams)).
    5. A lint lists every `security definer` function and fails when one lacks `set search_path = ''`, is executable by `public` or `anon`, or has a parameter named like a user id (tests T1.6 to T1.10 are that lint, run against the catalog).
 5. **Release tags.** The release (R1, R2, R3) is recorded as a comment in the last migration of the release and in the migration file name prefix of the roadmap, not in the database.

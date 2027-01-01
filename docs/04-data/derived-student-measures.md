@@ -93,7 +93,7 @@ Two consequences of "the caller's rows":
 | Marks corrected after approval | A revision changes the numbers when it is approved, and not before (BR-009) |
 | Marks archived after the live window | The marks are deleted by the archive job ([retention-and-archive.md](retention-and-archive.md) section 2), so the per-student measures of an archived year cannot be recomputed. Only the sex and stream counts in `attendance_summaries` remain. Reports for old years use the summaries |
 | Pseudonymised student | The measures still compute from the marks while they exist, but the flagged student has no name. After the marks are archived there is nothing left to compute |
-| Dismissed flag | `is_dismissed` is true when a dismissal is dated on or after the newest absent day. A later approved absence brings the flag back (T21.78, T21.79). The dismissal is kept with its reason |
+| Dismissed flag | `is_dismissed` is true when a dismissal is dated on or after the newest absent day. The comparison is by calendar day, not by approval time: a later absence day brings the flag back (T21.78, T21.79, T21.96), but an absence on the dismissal day itself, or an older day approved late, does not. A class teacher of a former stream sees the signals but not the dismissals, so a flag the head dismissed can show again for that teacher. The dismissal is kept with its reason |
 | Two rules fire | One row, several entries in `reasons` |
 
 ## 7. Punctuality: not measured

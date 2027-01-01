@@ -83,7 +83,7 @@ docs/
 
 The status of each file is in [docs/README.md](docs/README.md). Every file of the tree exists.
 
-**Size today:** 21 ADRs, 44 open questions, 119 functional and 54 non-functional requirements, 49 business rules, 140 acceptance tests, 50 tables and 8 views in the draft schema with 581 passing database checks, 108 wireframed screens (11 of them for students).
+**Size today:** 21 ADRs, 44 open questions, 119 functional and 54 non-functional requirements, 49 business rules, 140 acceptance tests, 50 tables and 8 views in the draft schema with 583 passing database checks, 108 wireframed screens (11 of them for students).
 
 ## How to read it
 

@@ -1732,6 +1732,8 @@ select tests.err('T21.33 a transferred student cannot be promoted',
 select tests.act('ct_a4');
 select tests.is_true('T21.34 once the student left the roll the class teacher no longer reads that guardian',
   (select array_agg(full_name order by full_name) = array['Mama Dina'] from public.guardians));
+select tests.is_true('T21.34b documented limit: the student row is not roll-dated, so the class teacher of the former stream still reads it, with the status transferred',
+  (select count(*) = 1 and bool_and(status = 'transferred') from public.students where id = tests.id('D-06')));
 select tests.act('admin_a', 'aal2');
 select tests.err('T21.35 a reason is required for a discontinuation',
   format($q$insert into public.student_status_events (school_id, student_id, kind, effective_on, recorded_by_membership_id) values (%L, %L, 'readmitted', %L, %L), (%L, %L, 'discontinued', %L, %L)$q$,
@@ -1740,6 +1742,9 @@ select tests.is_true('T21.35b the failed statement left the student as it was', 
 select tests.ok('T21.36 a transferred student can be readmitted, and the history keeps both events',
   format($q$insert into public.student_status_events (school_id, student_id, kind, effective_on, recorded_by_membership_id) values (%L, %L, 'readmitted', %L, %L)$q$,
          tests.id('school_a'), tests.id('D-06'), tests.today(), tests.id('m_admin_a')));
+select tests.is_true('T21.36a a readmitted student is active with no open enrolment until the school admin enrols them',
+  (select status = 'active' from public.students where id = tests.id('D-06'))
+  and not exists (select 1 from public.enrolments where student_id = tests.id('D-06') and valid_to is null));
 select tests.ok('T21.36b readmission does not reopen the roll by itself: the school admin enrols the student again (reason readmission)',
   format($q$insert into public.enrolments (school_id, student_id, stream_id, academic_year_id, valid_from, reason) values (%L, %L, %L, %L, %L, 'readmission')$q$,
          tests.id('school_a'), tests.id('D-06'), tests.id('str_a4'), tests.id('year_a'), tests.today()));

@@ -1251,6 +1251,8 @@ language sql stable security definer set search_path = '' as $$
   select p_stream in (select private.my_stream_ids(p_school, 'class_teacher'));
 $$;
 
+-- Not roll-dated: any enrolment, past or present, in a stream the caller teaches. A teacher of a former stream keeps reading the student row
+-- and the derived views (documented limit, roles-and-permissions section 7, test T21.34b).
 create function private.student_in_my_streams(p_school uuid, p_student uuid) returns boolean
 language sql stable security definer set search_path = '' as $$
   select exists (
@@ -1799,7 +1801,8 @@ language sql immutable set search_path = '' as $$
 $$;
 
 -- Validates a status event, fills from_status and to_status, moves students.status and ends the open enrolment
--- of a student who leaves. One trigger, so the history, the state and the roll cannot disagree.
+-- of a student who leaves (transfer_out, discontinued, graduated, deceased). One trigger, so the history and the state cannot disagree.
+-- promoted, repeated and readmitted touch no enrolment, so the roll can lag the state: the school admin enrols a readmitted student in a separate step.
 create function private.student_event_before_insert() returns trigger
 language plpgsql security definer set search_path = '' as $$
 declare v_cur public.student_status; v_n integer; v_last date; v_next public.student_status; v_bad integer;

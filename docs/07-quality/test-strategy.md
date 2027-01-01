@@ -8,7 +8,7 @@ Requirements: NFR-SEC-002, NFR-MNT-001, NFR-MNT-003, NFR-PER-001 to 005, NFR-OFF
 |-------|---------|---------------|-------|
 | Static checks | Lint, type check, SQL lint (policy on every tenant table, definer search path, no public execute), secret scan, dependency scan, link and Mermaid check | Every pull request | Seconds to minutes |
 | Unit | Pure functions: date and school-day helpers, format helpers, copy coverage, textbook formula, contrast table, sync state machine | Every pull request | Seconds |
-| Database suite (SQL) | Tenant isolation, role matrix, state machines, review chains, derived totals, audit rules, retention. Each check sets one person with `set role authenticated` and `request.jwt.claim.sub` | Every pull request, on an empty database built from the migrations | Under a minute (the draft suite runs 581 checks) |
+| Database suite (SQL) | Tenant isolation, role matrix, state machines, review chains, derived totals, audit rules, retention. Each check sets one person with `set role authenticated` and `request.jwt.claim.sub` | Every pull request, on an empty database built from the migrations | Under a minute (the draft suite runs 583 checks) |
 | API and function tests | Workflow functions through the gateway with real JWTs from the identity service, including two-factor level claims | Staging, on merge | Minutes |
 | End to end (E2E) | Browser tests of the main flows in both languages on the reference viewport (360 px) | Staging, on merge | Minutes |
 | Measured | Performance, bundle size, accessibility scan, TLS scan | Pull request (size), staging (speed), scheduled (TLS) | Minutes |

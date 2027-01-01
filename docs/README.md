@@ -77,7 +77,7 @@ The first plan named `system-context.md`, `tech-stack.md`, `components.md`, `aut
 | [04-data/retention-and-archive.md](04-data/retention-and-archive.md) | Done | Retention per table, archive job, deletion, exit, what is not built yet. |
 | [04-data/migration-strategy.md](04-data/migration-strategy.md) | Done | Tooling, versioning, expand and contract, rollback, seeding, import from the source schema. |
 | [04-data/schema.draft.sql](04-data/schema.draft.sql) | Done | One ordered draft schema. Ran on PostgreSQL 19.0 with a Supabase stub. |
-| [04-data/rls-tests.sql](04-data/rls-tests.sql) | Done | 581 checks: tenant isolation, roles, state machines, fallback approvers, school-time deadlines, support grants, storage, audit, student entity and derived measures. All passed. |
+| [04-data/rls-tests.sql](04-data/rls-tests.sql) | Done | 583 checks: tenant isolation, roles, state machines, fallback approvers, school-time deadlines, support grants, storage, audit, student entity and derived measures. All passed. |
 
 The first plan named `data-model.md`, `retention-and-privacy.md` and `migrations.md`. Their content is in the ER files, `retention-and-archive.md` and `migration-strategy.md`.
 
